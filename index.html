@@ -1,0 +1,3109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Личный дневник — Архив памяти</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            serif: ['Lora', 'Georgia', 'Cambria', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #fafaf9;
+      --app-card: #ffffff;
+      --app-text: #292524;
+      --app-accent: #1c1917;
+      --app-accent-text: #fafaf9;
+      --app-font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --app-font-scale: 1;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    html { font-size: calc(16px * var(--app-font-scale)); }
+    body {
+      font-family: var(--app-font);
+      background-color: var(--app-bg);
+      color: var(--app-text);
+    }
+    textarea { resize: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade { animation: fadeIn 0.2s ease-out; }
+
+    /* Применение выбранной палитры к карточкам, шапке и акцентным кнопкам */
+    body.custom-palette .app-card,
+    body.custom-palette header,
+    body.custom-palette nav {
+      background-color: var(--app-card) !important;
+      background-color: color-mix(in srgb, var(--app-card) 92%, transparent) !important;
+    }
+    body.custom-palette .app-accent-btn {
+      background-color: var(--app-accent) !important;
+      color: var(--app-accent-text) !important;
+      border-color: var(--app-accent) !important;
+    }
+
+    /* Режим «Тушь на бумаге» для котиков с референсов */
+    .cat-ink-light {
+      mix-blend-mode: multiply;
+      filter: contrast(1.08);
+    }
+    .cat-ink-dark {
+      mix-blend-mode: screen;
+      filter: invert(1) contrast(1.15) brightness(0.95);
+    }
+
+    /* Режим «Чистый лист» (Focus Mode) */
+    body.focus-mode header,
+    body.focus-mode nav,
+    body.focus-mode #panel-archive,
+    body.focus-mode #entries-controls-wrap,
+    body.focus-mode #entries-container,
+    body.focus-mode #security-tip-banner {
+      display: none !important;
+    }
+    body.focus-mode main {
+      display: flex !important;
+      justify-content: center;
+      padding-top: 2rem;
+    }
+    body.focus-mode #panel-diary {
+      width: 100%;
+      max-width: 44rem;
+    }
+  </style>
+</head>
+<body class="custom-palette bg-stone-50 text-stone-800 dark:bg-stone-950 dark:text-stone-100 min-h-screen antialiased selection:bg-stone-300 dark:selection:bg-stone-700">
+
+  <!-- Слой фона: котик тушью / пользовательский фон -->
+  <div id="cat-bg-layer" class="fixed inset-0 pointer-events-none z-0 overflow-hidden"></div>
+
+  <!-- Экран блокировки по паролю (AES-GCM) -->
+  <div id="lock-screen" class="hidden fixed inset-0 z-50 bg-stone-50/95 dark:bg-stone-950/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="app-card w-full max-w-sm bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 shadow-sm">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="app-accent-btn w-10 h-10 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div>
+          <h2 class="text-base font-semibold">Дневник защищён</h2>
+          <p class="text-xs text-stone-500 dark:text-stone-400">Введи пароль для расшифровки</p>
+        </div>
+      </div>
+      <form id="unlock-form" class="flex flex-col gap-3">
+        <input id="unlock-password-input" type="password" autocomplete="current-password" placeholder="Пароль" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-sm focus:outline-none focus:border-stone-400" />
+        <p id="unlock-error" class="hidden text-xs text-red-600 dark:text-red-400">Неверный пароль. Попробуй снова.</p>
+        <button type="submit" class="app-accent-btn w-full py-2.5 rounded-xl text-sm font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 hover:opacity-90 transition-opacity">Разблокировать</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Экран мгновенного скрытия (если пароль не задан) -->
+  <div id="cover-screen" class="hidden fixed inset-0 z-50 bg-stone-50 dark:bg-stone-950 flex items-center justify-center p-6 cursor-pointer select-none">
+    <div class="text-center max-w-xs">
+      <div class="w-10 h-10 mx-auto mb-3 rounded-xl bg-stone-200/70 dark:bg-stone-800/70 flex items-center justify-center text-stone-500">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 14.4 9.6 22 12 14.4 14.4 12 22 9.6 14.4 2 12 9.6 9.6Z"/></svg>
+      </div>
+      <p class="text-sm font-medium text-stone-600 dark:text-stone-300">Экран скрыт</p>
+      <p class="text-xs text-stone-400 mt-1">Нажми в любом месте, чтобы вернуться</p>
+    </div>
+  </div>
+
+  <!-- Основной интерфейс приложения -->
+  <div id="app-shell" class="relative z-10 min-h-screen flex flex-col pb-20 lg:pb-8">
+    <!-- Шапка -->
+    <header class="sticky top-0 z-30 bg-stone-50/90 dark:bg-stone-950/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="app-accent-btn w-8 h-8 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 14.4 9.6 22 12 14.4 14.4 12 22 9.6 14.4 2 12 9.6 9.6Z"/></svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight">Личный дневник</h1>
+            <div class="flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400">
+              <span id="header-mode-status">Мост Gemini (0 ₪)</span>
+              <span>•</span>
+              <span id="header-entries-count">0 записей</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 sm:gap-1.5">
+          <button id="open-ask-btn" type="button" title="Спросить у дневника" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v3"/><path d="M11 14h.01"/></svg>
+          </button>
+          <button id="open-review-btn" type="button" title="Обзор за период" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          </button>
+          <button id="quick-backup-header-btn" type="button" title="Быстрый бэкап" class="relative p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>
+            <span id="backup-reminder-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
+          </button>
+          <button id="lock-now-btn" type="button" title="Мгновенно скрыть / Заблокировать" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+          <button id="theme-toggle-btn" type="button" title="Светлая / Тёмная тема" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors">
+            <svg id="theme-icon-moon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <svg id="theme-icon-sun" xmlns="http://www.w3.org/2000/svg" class="hidden w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
+          <button id="open-settings-btn" type="button" title="Настройки" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Ненавязчивая подсказка о защите -->
+    <div id="security-tip-banner" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+      <div class="app-card px-3.5 py-2.5 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-800 flex items-center justify-between gap-3 text-xs">
+        <span class="text-stone-600 dark:text-stone-300">Данные хранятся локально на устройстве. Включи пароль и шифрование в настройках, когда поставишь дневник на постоянную ссылку.</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="tip-open-security-btn" type="button" class="font-medium underline">Защита</button>
+          <button id="tip-dismiss-btn" type="button" class="text-stone-400 hover:text-stone-600 text-base leading-none">&times;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Основная сетка -->
+    <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1">
+      <!-- ЛЕВАЯ КОЛОНКА: ДНЕВНИК -->
+      <section id="panel-diary" class="lg:col-span-7 flex flex-col gap-4">
+        <!-- Карточка новой записи -->
+        <div class="app-card bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-sm p-4 sm:p-5 flex flex-col gap-3.5">
+          <div id="focus-mode-bar" class="hidden flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800 text-xs">
+            <span class="text-stone-400">Режим «Чистый лист»</span>
+            <button id="exit-focus-mode-btn" type="button" class="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium">Вернуть всё</button>
+          </div>
+
+          <div class="relative">
+            <textarea id="entry-input" rows="4" placeholder="Запиши события дня, мысли или состояние... Можно начать с тега [отрази], [глубже], [объективно], [без анализа] или [обнови книжку]." class="w-full bg-transparent text-sm sm:text-[15px] leading-relaxed placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none pr-10"></textarea>
+            <button id="voice-btn" type="button" title="Голосовой ввод" class="absolute right-0 bottom-1 p-2 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </button>
+          </div>
+
+          <!-- Режимы обратной связи -->
+          <div id="mode-pills-container" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- Панель инструментов записи: Тело и сон, Линии, Фото/Видео, Чистый лист -->
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-100 dark:border-stone-800/80">
+            <button id="toggle-physio-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-300 bg-stone-100/80 dark:bg-stone-800/80 hover:bg-stone-200/70 dark:hover:bg-stone-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              <span>Тело и сон</span>
+              <span id="physio-summary-preview" class="text-[11px] text-stone-400"></span>
+            </button>
+
+            <button id="toggle-storylines-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-300 bg-stone-100/80 dark:bg-stone-800/80 hover:bg-stone-200/70 dark:hover:bg-stone-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h12"/></svg>
+              <span>Линии</span>
+              <span id="storyline-draft-count" class="text-[11px] text-stone-400"></span>
+            </button>
+
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-300 bg-stone-100/80 dark:bg-stone-800/80 hover:bg-stone-200/70 dark:hover:bg-stone-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span>Фото / Видео</span>
+              <input id="media-file-input" type="file" accept="image/*,video/*" multiple class="hidden" />
+            </label>
+
+            <button id="toggle-focus-btn" type="button" title="Режим «Чистый лист»" class="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+              <span class="hidden sm:inline">Чистый лист</span>
+            </button>
+          </div>
+
+          <!-- Превью медиафайлов до сохранения -->
+          <div id="draft-media-preview" class="hidden flex flex-wrap gap-2 pt-1"></div>
+
+          <!-- Раскрывающаяся панель физиологии -->
+          <div id="physio-panel" class="hidden p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800 flex flex-col gap-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <span class="text-stone-500">Сон:</span>
+                <select id="physio-sleep-select" class="px-2 py-1 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none">
+                  <option value="">не указано</option>
+                  <option value="меньше 5 ч">меньше 5 ч</option>
+                  <option value="5–6 ч">5–6 ч</option>
+                  <option value="7–8 ч">7–8 ч</option>
+                  <option value="9+ ч">9+ ч</option>
+                  <option value="прерывистый">прерывистый</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-stone-500">Энергия:</span>
+                <div id="physio-energy-btns" class="flex gap-1">
+                  <button type="button" data-energy="1" class="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">1</button>
+                  <button type="button" data-energy="2" class="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">2</button>
+                  <button type="button" data-energy="3" class="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">3</button>
+                  <button type="button" data-energy="4" class="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">4</button>
+                  <button type="button" data-energy="5" class="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">5</button>
+                </div>
+              </div>
+            </div>
+            <input id="physio-body-input" type="text" placeholder="Телесный фон (например: напряжение в плечах, головная боль, спокойно)..." class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none" />
+          </div>
+
+          <!-- Раскрывающаяся панель сюжетных линий -->
+          <div id="storylines-panel" class="hidden p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800 flex flex-col gap-2 text-xs">
+            <div id="draft-storylines-list" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex gap-1.5">
+              <input id="new-storyline-input" type="text" placeholder="Новая сюжетная линия..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none" />
+              <button id="add-storyline-btn" type="button" class="px-3 py-1.5 rounded-lg bg-stone-200 dark:bg-stone-800 font-medium">Добавить</button>
+            </div>
+          </div>
+
+          <!-- Кнопки отправки -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="save-local-btn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors">Только локально</button>
+            <div class="flex items-center gap-2 ml-auto">
+              <button id="bridge-entry-btn" type="button" title="Бесплатный мост (0 ₪): сохранить и скопировать пакет с памятью для чата Gemini" class="app-accent-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 hover:opacity-90 transition-opacity shadow-sm flex items-center gap-1.5 disabled:opacity-50">
+                <span>В чат Gemini</span>
+              </button>
+              <button id="submit-entry-btn" type="button" title="Получить отклик через встроенный API" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-stone-700 dark:text-stone-200 bg-stone-200/80 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                <span id="submit-btn-text">Отклик API</span>
+                <svg id="submit-spinner" class="hidden animate-spin w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Поиск, календарь, фильтры по сюжетным линиям -->
+        <div id="entries-controls-wrap" class="flex flex-col gap-2.5">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="entries-search-input" type="text" placeholder="Поиск по записям и P.S..." class="app-card w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-800 text-xs sm:text-sm focus:outline-none focus:border-stone-400" />
+            </div>
+            <button id="calendar-toggle-btn" type="button" class="app-card inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-800 text-xs font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              <span id="calendar-btn-label">Даты</span>
+            </button>
+          </div>
+
+          <!-- Выпадающий календарь -->
+          <div id="calendar-dropdown" class="hidden app-card bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 p-3.5 shadow-sm">
+            <div class="flex items-center justify-between mb-2.5">
+              <button id="cal-prev-btn" type="button" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">‹</button>
+              <span id="cal-month-label" class="text-xs font-semibold capitalize"></span>
+              <div class="flex items-center gap-1">
+                <button id="cal-clear-btn" type="button" class="hidden px-2 py-1 rounded-lg text-[11px] bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">Сбросить</button>
+                <button id="cal-next-btn" type="button" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">›</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-stone-400 mb-1">
+              <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+            </div>
+            <div id="cal-days-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+          </div>
+
+          <!-- Чипы фильтра по сюжетным линиям -->
+          <div id="storylines-filter-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <!-- Лента записей -->
+        <div id="entries-container" class="flex flex-col gap-5"></div>
+      </section>
+
+      <!-- ПРАВАЯ КОЛОНКА: АРХИВ ПАМЯТИ ИИ, ГИПОТЕЗЫ, ЧТО ПОМОГАЛО -->
+      <aside id="panel-archive" class="hidden lg:flex lg:col-span-5 flex-col gap-3.5 lg:sticky lg:top-20">
+        <div class="app-card bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-sm p-4 flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold">Память дневника</h2>
+              <p id="archive-stats-line" class="text-[11px] text-stone-500 dark:text-stone-400">Бумажная тетрадь • 0 записей</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="sync-archive-btn" type="button" class="app-accent-btn relative px-3 py-1.5 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                <span>Пополнить</span>
+                <span id="unsynced-badge" class="hidden px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-semibold">0</span>
+              </button>
+              <button id="open-snapshots-btn" type="button" title="Снимки и откат" class="p-1.5 rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Подвкладки памяти -->
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-950 text-xs font-medium">
+            <button type="button" data-atab="archive" class="archive-subtab py-1.5 rounded-lg bg-white dark:bg-stone-800 shadow-sm">Архив</button>
+            <button type="button" data-atab="hypotheses" class="archive-subtab py-1.5 rounded-lg text-stone-500">Гипотезы <span id="hypotheses-count-badge" class="text-[10px]"></span></button>
+            <button type="button" data-atab="helped" class="archive-subtab py-1.5 rounded-lg text-stone-500">Помогало</button>
+          </div>
+
+          <!-- Вкладка 1: Архив -->
+          <div id="atab-archive" class="flex flex-col gap-3">
+            <div class="flex items-center gap-1.5">
+              <input id="archive-search-input" type="text" placeholder="Поиск по архиву..." class="flex-1 px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs focus:outline-none" />
+              <button id="add-archive-item-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-medium shrink-0">+ Запись</button>
+            </div>
+            <div id="archive-category-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px]"></div>
+            <div id="archive-items-list" class="flex flex-col gap-2.5 max-h-[52vh] overflow-y-auto pr-0.5"></div>
+            <button id="open-import-chat-btn" type="button" class="w-full py-2 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 text-xs text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 transition-colors">Загрузить сводку из прошлого чата в архив</button>
+          </div>
+
+          <!-- Вкладка 2: Гипотезы ИИ -->
+          <div id="atab-hypotheses" class="hidden flex flex-col gap-2.5">
+            <p class="text-[11px] text-stone-500">Неочевидные повторения и циклы, замеченные ИИ. Подтверди точные («Да, это так» → в Паттерны) или отклони.</p>
+            <div id="hypotheses-list" class="flex flex-col gap-2 max-h-[52vh] overflow-y-auto"></div>
+            <div class="flex gap-1.5 pt-1">
+              <input id="new-hypothesis-input" type="text" placeholder="Добавить свою гипотезу..." class="flex-1 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs focus:outline-none" />
+              <button id="add-hypothesis-btn" type="button" class="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-medium">+</button>
+            </div>
+          </div>
+
+          <!-- Вкладка 3: Что реально помогало -->
+          <div id="atab-helped" class="hidden flex flex-col gap-2.5">
+            <p class="text-[11px] text-stone-500">Факты из твоего опыта: что реально снижало напряжение или возвращало ресурс.</p>
+            <div id="helped-list" class="flex flex-col gap-2 max-h-[48vh] overflow-y-auto"></div>
+            <div class="flex flex-col gap-1.5 pt-1 border-t border-stone-100 dark:border-stone-800">
+              <input id="new-helped-action" type="text" placeholder="Что помогло (например: прогулка без наушников)..." class="w-full px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs focus:outline-none" />
+              <div class="flex gap-1.5">
+                <input id="new-helped-context" type="text" placeholder="В какой ситуации (необязательно)..." class="flex-1 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs focus:outline-none" />
+                <button id="add-helped-btn" type="button" class="px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 text-xs font-medium">Добавить</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Нижняя мобильная навигация -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 grid grid-cols-2 h-14 text-xs font-medium">
+      <button id="mob-tab-diary" type="button" class="flex items-center justify-center gap-1.5 text-stone-900 dark:text-stone-100">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>Дневник</span>
+      </button>
+      <button id="mob-tab-archive" type="button" class="relative flex items-center justify-center gap-1.5 text-stone-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>Память ИИ</span>
+        <span id="mob-unsynced-dot" class="hidden w-2 h-2 rounded-full bg-amber-500"></span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛКА НАСТРОЕК                                                      -->
+  <!-- ===================================================================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl border border-stone-200 dark:border-stone-800 max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+        <h3 class="text-sm font-semibold">Настройки</h3>
+        <button id="close-settings-btn" type="button" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="px-5 pt-3 flex gap-1.5 border-b border-stone-200 dark:border-stone-800 overflow-x-auto no-scrollbar text-xs font-medium">
+        <button type="button" data-stab="appearance" class="settings-tab pb-2.5 px-2.5 border-b-2 border-stone-900 dark:border-stone-100 whitespace-nowrap">Внешний вид</button>
+        <button type="button" data-stab="security" class="settings-tab pb-2.5 px-2.5 border-b-2 border-transparent text-stone-500 whitespace-nowrap">Защита</button>
+        <button type="button" data-stab="ai" class="settings-tab pb-2.5 px-2.5 border-b-2 border-transparent text-stone-500 whitespace-nowrap">ИИ и Мост</button>
+        <button type="button" data-stab="rules" class="settings-tab pb-2.5 px-2.5 border-b-2 border-transparent text-stone-500 whitespace-nowrap">Правила и теги</button>
+        <button type="button" data-stab="backup" class="settings-tab pb-2.5 px-2.5 border-b-2 border-transparent text-stone-500 whitespace-nowrap">Бэкап</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1">
+        <!-- Вкладка 1: Внешний вид, палитра и котики -->
+        <div id="stab-appearance" class="settings-panel flex flex-col gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-2">Атмосферная тема</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button type="button" data-theme-preset="light" class="theme-preset-btn p-2.5 rounded-xl border text-left text-xs"><div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-stone-300" style="background:#fafaf9"></span><span class="font-medium">Светлая</span></div></button>
+              <button type="button" data-theme-preset="paper" class="theme-preset-btn p-2.5 rounded-xl border text-left text-xs"><div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-amber-300" style="background:#f5efe6"></span><span class="font-medium">Тёплая бумага</span></div></button>
+              <button type="button" data-theme-preset="mist" class="theme-preset-btn p-2.5 rounded-xl border text-left text-xs"><div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-emerald-300" style="background:#edf1ef"></span><span class="font-medium">Мягкий туман</span></div></button>
+              <button type="button" data-theme-preset="dark" class="theme-preset-btn p-2.5 rounded-xl border text-left text-xs"><div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-stone-600" style="background:#1c1917"></span><span class="font-medium">Тёмная</span></div></button>
+              <button type="button" data-theme-preset="oled" class="theme-preset-btn p-2.5 rounded-xl border text-left text-xs"><div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-stone-700" style="background:#000000"></span><span class="font-medium">Ночь OLED</span></div></button>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">Своя палитра цветов</span>
+              <button id="reset-palette-btn" type="button" class="text-[11px] text-stone-500 underline">Сбросить к теме</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 items-center">
+              <span class="text-[11px] text-stone-500 mr-1">Акцент:</span>
+              <button type="button" data-accent-preset="#292524" title="Графит" class="w-6 h-6 rounded-full border border-stone-300" style="background:#292524"></button>
+              <button type="button" data-accent-preset="#4d6b5d" title="Шалфей" class="w-6 h-6 rounded-full border border-stone-300" style="background:#4d6b5d"></button>
+              <button type="button" data-accent-preset="#6d5d7a" title="Пыльная лаванда" class="w-6 h-6 rounded-full border border-stone-300" style="background:#6d5d7a"></button>
+              <button type="button" data-accent-preset="#9c5a45" title="Мягкая терракота" class="w-6 h-6 rounded-full border border-stone-300" style="background:#9c5a45"></button>
+              <button type="button" data-accent-preset="#3b5978" title="Глубокий синий" class="w-6 h-6 rounded-full border border-stone-300" style="background:#3b5978"></button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 cursor-pointer"><span>Фон</span><input id="color-bg-input" type="color" class="w-6 h-5 bg-transparent border-0 cursor-pointer" /></label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 cursor-pointer"><span>Карточки</span><input id="color-card-input" type="color" class="w-6 h-5 bg-transparent border-0 cursor-pointer" /></label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 cursor-pointer"><span>Текст</span><input id="color-text-input" type="color" class="w-6 h-5 bg-transparent border-0 cursor-pointer" /></label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 cursor-pointer"><span>Кнопки</span><input id="color-accent-input" type="color" class="w-6 h-5 bg-transparent border-0 cursor-pointer" /></label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">Шрифт</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-font-choice="sans" class="font-choice-btn py-2 rounded-xl border text-xs font-sans">Inter (чистый)</button>
+                <button type="button" data-font-choice="serif" class="font-choice-btn py-2 rounded-xl border text-xs font-serif">Lora (книжный)</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">Размер букв</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-size-choice="0.92" class="size-choice-btn py-2 rounded-xl border text-xs">Мелкий</button>
+                <button type="button" data-size-choice="1" class="size-choice-btn py-2 rounded-xl border text-xs">Обычный</button>
+                <button type="button" data-size-choice="1.09" class="size-choice-btn py-2 rounded-xl border text-xs">Крупный</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">Котики и фон («Тушь на бумаге»)</div>
+                <div class="text-[11px] text-stone-500">Растворяет белый фон твоих рисунков с референсов</div>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input id="cat-enabled-checkbox" type="checkbox" class="rounded" /><span>Вкл</span></label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label class="flex-1 cursor-pointer text-center py-2 px-3 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 hover:opacity-90">
+                Поставить своего котика из галереи
+                <input id="bg-image-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="clear-custom-bg-btn" type="button" class="hidden py-2 px-3 rounded-xl text-xs font-medium bg-stone-200 dark:bg-stone-800">Убрать фото</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="block text-[11px] text-stone-500 mb-1">Режим наложения</label>
+                <select id="bg-blend-select" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none">
+                  <option value="ink">Тушь на бумаге (без белого фона)</option>
+                  <option value="photo">Обычное фото-фон</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-stone-500 mb-1">Расположение</label>
+                <select id="bg-pos-select" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none">
+                  <option value="corner">В углу экрана</option>
+                  <option value="center">По центру</option>
+                  <option value="cover">На весь экран</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] text-stone-500">
+              <label class="flex flex-col gap-1"><span>Прозрачность: <strong id="bg-opacity-val">16%</strong></span><input id="bg-opacity-slider" type="range" min="4" max="75" value="16" /></label>
+              <label class="flex flex-col gap-1"><span>Размер: <strong id="bg-scale-val">250px</strong></span><input id="bg-scale-slider" type="range" min="140" max="520" value="250" /></label>
+              <label class="flex flex-col gap-1"><span>Размытие: <strong id="bg-blur-val">0px</strong></span><input id="bg-blur-slider" type="range" min="0" max="12" value="0" /></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Вкладка 2: Защита -->
+        <div id="stab-security" class="settings-panel hidden flex flex-col gap-4 text-xs">
+          <div id="sec-status-box" class="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800">
+            <div id="sec-status-title" class="font-semibold text-sm">Шифрование не включено</div>
+            <p id="sec-status-desc" class="text-stone-500 mt-1">Включи пароль, чтобы шифровать записи, архив и медиа (AES-GCM 256-bit) на этом устройстве и в бэкапах.</p>
+          </div>
+          <div id="sec-enable-form" class="flex flex-col gap-2.5">
+            <input id="sec-new-pass" type="password" placeholder="Новый пароль (от 4 символов)" class="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+            <input id="sec-confirm-pass" type="password" placeholder="Повтори пароль" class="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+            <button id="sec-enable-btn" type="button" class="app-accent-btn py-2.5 rounded-xl font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Включить пароль и шифрование</button>
+          </div>
+          <div id="sec-active-controls" class="hidden flex flex-col gap-3">
+            <label class="flex items-center justify-between p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 cursor-pointer">
+              <span>Автоблокировка через 15 минут бездействия</span>
+              <input id="sec-autolock-checkbox" type="checkbox" checked />
+            </label>
+            <button id="sec-disable-btn" type="button" class="py-2 rounded-xl text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60 font-medium">Отключить пароль и шифрование</button>
+          </div>
+        </div>
+
+        <!-- Вкладка 3: ИИ и Мост -->
+        <div id="stab-ai" class="settings-panel hidden flex flex-col gap-4 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-provider="bridge" class="provider-choice-btn p-3 rounded-xl border text-left">
+              <div class="font-semibold">Мост в Gemini (0 ₪)</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">Через твой обычный оплаченный чат</div>
+            </button>
+            <button type="button" data-provider="api" class="provider-choice-btn p-3 rounded-xl border text-left">
+              <div class="font-semibold">Свой API-ключ</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">Отклики прямо внутри приложения</div>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex flex-col gap-3">
+            <div>
+              <label class="block font-medium mb-1">Google AI Studio API Key (опционально)</label>
+              <input id="settings-apikey-input" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-medium mb-1">Режим мощности модели (для API)</label>
+              <select id="settings-model-select" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 focus:outline-none">
+                <option value="hybrid">Умный гибрид (Flash для обычных + Pro для глубоких)</option>
+                <option value="pro">Всегда мощная (Gemini 2.5 Pro)</option>
+                <option value="flash">Всегда лёгкая и быстрая (Gemini 2.5 Flash)</option>
+              </select>
+            </div>
+            <button id="save-ai-settings-btn" type="button" class="app-accent-btn py-2 rounded-xl font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Сохранить настройки ИИ</button>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Счётчик API за текущий месяц</div>
+              <div id="usage-details-text" class="text-[11px] text-stone-500 mt-0.5">0 запросов • 0 токенов</div>
+            </div>
+            <div id="usage-ils-badge" class="px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 font-semibold text-sm">~0.00 ₪</div>
+          </div>
+        </div>
+
+        <!-- Вкладка 4: Правила и теги -->
+        <div id="stab-rules" class="settings-panel hidden flex flex-col gap-4 text-xs">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="font-semibold">Базовые правила тона и общения</label>
+              <button id="reset-prompt-btn" type="button" class="text-[11px] text-stone-500 underline">Сбросить</button>
+            </div>
+            <textarea id="settings-prompt-input" rows="7" class="w-full p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-xs leading-relaxed focus:outline-none"></textarea>
+            <button id="save-prompt-btn" type="button" class="mt-2 app-accent-btn px-4 py-2 rounded-xl font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Сохранить правила</button>
+          </div>
+
+          <div class="pt-3 border-t border-stone-200 dark:border-stone-800 flex flex-col gap-2">
+            <div class="font-semibold">Свои теги-переключатели</div>
+            <div id="custom-tags-list" class="flex flex-col gap-1.5"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              <input id="new-tag-name" type="text" placeholder="Тег (напр. факты)" class="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+              <input id="new-tag-instr" type="text" placeholder="Инструкция для ИИ..." class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+            </div>
+            <button id="add-custom-tag-btn" type="button" class="self-start px-3 py-1.5 rounded-xl bg-stone-200 dark:bg-stone-800 font-medium">+ Добавить тег</button>
+          </div>
+        </div>
+
+        <!-- Вкладка 5: Бэкап -->
+        <div id="stab-backup" class="settings-panel hidden flex flex-col gap-2.5">
+          <button id="share-backup-btn" type="button" class="app-accent-btn w-full text-left px-4 py-3 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">
+            <div class="text-sm font-medium">Быстро отправить бэкап (Telegram / Диск)</div>
+            <div class="text-xs opacity-80 mt-0.5">Открывает меню «Поделиться» на телефоне (текст + архив)</div>
+          </button>
+          <button id="export-backup-btn" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-stone-100 dark:bg-stone-800">
+            <div class="text-sm font-medium">Скачать быструю копию (текст и архив)</div>
+            <div id="export-backup-sub" class="text-xs text-stone-500 mt-0.5">Лёгкий JSON-файл за секунду</div>
+          </button>
+          <button id="export-full-backup-btn" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-stone-100 dark:bg-stone-800">
+            <div class="text-sm font-medium">Полная копия (текст + фото, видео и фон)</div>
+            <div class="text-xs text-stone-500 mt-0.5">Сохраняет все прикреплённые медиафайлы</div>
+          </button>
+          <button id="export-md-btn" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-stone-100 dark:bg-stone-800">
+            <div class="text-sm font-medium">Экспорт в читаемый текст (Markdown)</div>
+            <div class="text-xs text-stone-500 mt-0.5">Для заметок, Obsidian или печати</div>
+          </button>
+          <label class="w-full block cursor-pointer text-left px-4 py-3 rounded-xl bg-stone-100 dark:bg-stone-800">
+            <div class="text-sm font-medium">Восстановить из резервной копии (JSON)</div>
+            <div class="text-xs text-stone-500 mt-0.5">Поддерживает обычные, зашифрованные и полные копии</div>
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <div class="pt-3 mt-1 border-t border-stone-200 dark:border-stone-800">
+            <button id="clear-all-btn" type="button" class="w-full text-left px-4 py-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-sm font-medium">Очистить весь дневник на устройстве</button>
+          </div>
+          <div id="storage-version-footer" class="pt-2 text-[11px] text-stone-400 text-center">Версия 3.3 (Финал)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка вставки ответа из чата Gemini -->
+  <div id="paste-reply-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-lg rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 shadow-xl">
+      <h3 class="text-sm font-semibold">Вставить ответ из чата Gemini</h3>
+      <textarea id="paste-reply-textarea" rows="7" placeholder="Вставь сюда ответ, полученный в чате Gemini..." class="w-full p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-sm focus:outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="cancel-paste-reply-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-stone-100 dark:bg-stone-800">Отмена</button>
+        <button id="save-paste-reply-btn" type="button" class="app-accent-btn px-4 py-2 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Сохранить в запись</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка пополнения архива через Мост Gemini (0 ₪) -->
+  <div id="bridge-archive-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-lg rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 shadow-xl">
+      <h3 class="text-sm font-semibold">Пополнить архив через чат Gemini (0 ₪)</h3>
+      <p class="text-xs text-stone-500">1. Нажми «Скопировать запрос» и отправь его в чат Gemini.<br>2. Скопируй полученный ответ (JSON) и вставь в поле ниже — откроется окно проверки «бумажной тетради».</p>
+      <button id="copy-archive-bridge-prompt-btn" type="button" class="app-accent-btn py-2.5 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Скопировать запрос для Gemini</button>
+      <textarea id="bridge-archive-json-input" rows="6" placeholder="Вставь сюда JSON-ответ от Gemini..." class="w-full p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-xs font-mono focus:outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="cancel-bridge-archive-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-stone-100 dark:bg-stone-800">Отмена</button>
+        <button id="parse-bridge-archive-btn" type="button" class="app-accent-btn px-4 py-2 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Проверить предложения</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка проверки правок архива («Бумажная тетрадь») -->
+  <div id="archive-review-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-xl rounded-2xl border border-stone-200 dark:border-stone-800 max-h-[85vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800">
+        <h3 class="text-sm font-semibold">Проверка перед записью в «Бумажную тетрадь»</h3>
+        <p class="text-xs text-stone-500 mt-0.5">Старые записи не удаляются. Перед сохранением создаётся снимок для отката.</p>
+      </div>
+      <div id="archive-review-list" class="p-5 overflow-y-auto flex-1 flex flex-col gap-3 text-xs"></div>
+      <div class="px-5 py-3.5 border-t border-stone-200 dark:border-stone-800 flex justify-end gap-2">
+        <button id="cancel-archive-review-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-stone-100 dark:bg-stone-800">Отклонить всё</button>
+        <button id="apply-archive-review-btn" type="button" class="app-accent-btn px-4 py-2 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Применить выбранное</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка ручного добавления / редактирования записи архива -->
+  <div id="archive-item-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 text-xs shadow-xl">
+      <h3 id="archive-item-modal-title" class="text-sm font-semibold">Запись в архив</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="ai-cat-select" class="px-2.5 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none">
+          <option value="chronicle">Хроника</option>
+          <option value="people">Люди</option>
+          <option value="patterns">Паттерны</option>
+          <option value="processes">Процессы</option>
+          <option value="facts">Факты</option>
+        </select>
+        <input id="ai-date-input" type="date" class="px-2.5 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+      </div>
+      <input id="ai-title-input" type="text" placeholder="Короткий заголовок..." class="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+      <textarea id="ai-text-input" rows="5" placeholder="Подробное содержание..." class="w-full p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none"></textarea>
+      <div class="flex items-center justify-between pt-1">
+        <button id="delete-archive-item-btn" type="button" class="hidden text-red-600 dark:text-red-400 font-medium">Удалить</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="cancel-archive-item-btn" type="button" class="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 font-medium">Отмена</button>
+          <button id="save-archive-item-btn" type="button" class="app-accent-btn px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 font-medium">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка загрузки прошлого чата -->
+  <div id="import-chat-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-lg rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 text-xs shadow-xl">
+      <h3 class="text-sm font-semibold">Перенести сводку из прошлого чата в архив</h3>
+      <textarea id="import-chat-textarea" rows="7" placeholder="Вставь сюда текст старой записной книжки или сводки из чата..." class="w-full p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none"></textarea>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button id="cancel-import-chat-btn" type="button" class="px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 font-medium">Отмена</button>
+        <button id="import-chat-direct-btn" type="button" class="px-3 py-2 rounded-xl bg-stone-200 dark:bg-stone-800 font-medium">Сохранить как одну карточку</button>
+        <button id="import-chat-ai-btn" type="button" class="app-accent-btn px-3.5 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 font-medium">Разложить по разделам</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка снимков и отката -->
+  <div id="snapshots-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 text-xs shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold">История снимков архива</h3>
+        <button id="close-snapshots-btn" type="button" class="text-stone-400 text-lg leading-none">&times;</button>
+      </div>
+      <div id="snapshots-list" class="flex flex-col gap-2 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Модалка «Спросить у дневника» -->
+  <div id="ask-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-lg rounded-2xl border border-stone-200 dark:border-stone-800 max-h-[85vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+        <h3 class="text-sm font-semibold">Спросить у дневника</h3>
+        <button id="close-ask-btn" type="button" class="text-stone-400 text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex flex-col gap-3 text-xs">
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-quick-ask="Какие скрытые повторяющиеся паттерны ты видишь в моих записях?" class="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700">Скрытые паттерны</button>
+          <button type="button" data-quick-ask="После чего у меня чаще всего падает энергия и что помогало её вернуть?" class="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700">Энергия и триггеры</button>
+          <button type="button" data-quick-ask="Какие реальные сдвиги произошли за последнее время, которые я сама могу не замечать?" class="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700">Незаметные сдвиги</button>
+        </div>
+        <textarea id="ask-question-input" rows="3" placeholder="Задай вопрос по всей своей истории..." class="w-full p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-sm focus:outline-none"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button id="ask-bridge-btn" type="button" class="app-accent-btn flex-1 py-2.5 rounded-xl font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Скопировать для Gemini (0 ₪)</button>
+          <button id="ask-api-btn" type="button" class="px-4 py-2.5 rounded-xl font-medium bg-stone-200 dark:bg-stone-800">Ответить через API</button>
+        </div>
+        <div id="ask-result-box" class="hidden p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 whitespace-pre-wrap text-sm leading-relaxed"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка «Обзор за период» -->
+  <div id="review-modal" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-lg rounded-2xl border border-stone-200 dark:border-stone-800 max-h-[85vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+        <h3 class="text-sm font-semibold">Обзор динамики за период</h3>
+        <button id="close-review-btn" type="button" class="text-stone-400 text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex flex-col gap-3 text-xs">
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-rdays="7" class="review-days-btn py-2 rounded-xl border font-medium">7 дней</button>
+          <button type="button" data-rdays="14" class="review-days-btn py-2 rounded-xl border font-medium">14 дней</button>
+          <button type="button" data-rdays="30" class="review-days-btn py-2 rounded-xl border font-medium">30 дней</button>
+        </div>
+        <p id="review-period-info" class="text-stone-500"></p>
+        <div class="flex flex-wrap gap-2">
+          <button id="review-bridge-btn" type="button" class="app-accent-btn flex-1 py-2.5 rounded-xl font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">Скопировать для Gemini (0 ₪)</button>
+          <button id="review-api-btn" type="button" class="px-4 py-2.5 rounded-xl font-medium bg-stone-200 dark:bg-stone-800">Собрать через API</button>
+        </div>
+        <div id="review-result-box" class="hidden p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 whitespace-pre-wrap text-sm leading-relaxed"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка Lightbox для фото и видео -->
+  <div id="media-lightbox" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <button id="close-lightbox-btn" type="button" class="absolute top-4 right-4 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25">&times;</button>
+    <div id="lightbox-content" class="max-w-full max-h-[88vh] flex items-center justify-center"></div>
+  </div>
+
+  <!-- Модалка пароля для зашифрованного бэкапа -->
+  <div id="backup-pass-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-sm rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 text-xs shadow-xl">
+      <h3 class="text-sm font-semibold">Пароль от резервной копии</h3>
+      <input id="backup-pass-input" type="password" placeholder="Введи пароль..." class="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 focus:outline-none" />
+      <p id="backup-pass-error" class="hidden text-red-600 dark:text-red-400">Неверный пароль или файл повреждён.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancel-backup-pass-btn" type="button" class="px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800">Отмена</button>
+        <button id="submit-backup-pass-btn" type="button" class="app-accent-btn px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 font-medium">Расшифровать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Универсальная модалка подтверждения (вместо confirm()) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="app-card bg-white dark:bg-stone-900 w-full max-w-sm rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col gap-3 shadow-xl">
+      <h3 id="confirm-title" class="text-sm font-semibold"></h3>
+      <p id="confirm-desc" class="text-xs text-stone-500 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="confirm-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-stone-100 dark:bg-stone-800">Отмена</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-medium bg-red-600 text-white">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление (Toast) -->
+  <div id="toast-box" class="hidden fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-medium shadow-lg max-w-[90vw] text-center"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * КОНСТАНТЫ, ПРАВИЛА И КОНФИГУРАЦИЯ
+     * =========================================================================
+     */
+    const APP_VERSION = '3.3 (Финал)';
+    const IDB_NAME = 'PersonalDiaryVaultDB';
+    const IDB_VERSION = 1;
+    const ILS_PER_USD = 3.35;
+    const ARCHIVE_FULL_CHAR_LIMIT = 40000;
+    const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+    const CUSTOM_BG_MEDIA_ID = 'bg_custom_cat_image';
+
+    const STORAGE_META_KEY = 'diary_v2_meta';
+    const STORAGE_PLAIN_KEY = 'diary_v2_plain';
+    const STORAGE_VAULT_KEY = 'diary_v2_vault';
+    const STORAGE_DRAFT_KEY = 'diary_v3_draft';
+    const STORAGE_THEME_KEY = 'personal_diary_theme_v1';
+    const STORAGE_APPEARANCE_KEY = 'diary_v3_appearance_cache';
+    const STORAGE_TIP_DISMISSED = 'diary_v2_sec_tip_dismissed';
+
+    const DEFAULT_BASE_PROMPT = `Ты — мой собеседник для ведения личного дневника.
+Правила:
+1. Пиши живым цельным текстом из 2–4 логических абзацев, без кучи подзаголовков и шаблонных списков.
+2. Опирайся только на доказательную психологию, медицину и проверяемые научные данные (без поп-психологии и эзотерики).
+3. У тебя нет человеческих эмоций — НЕ имитируй их (запрещены фразы вроде «я так рад за тебя», «мне так грустно», «обнимаю», «горжусь тобой» и искусственный восторг).
+4. Поддержка — через точность внимания. На радость реагируй спокойно и предметно; на тяжелое — ровно, без приторной жалости и пустых утешений.
+5. Объективность без лести и без жесткости: не соглашайся автоматически. Проверяй гипотезы честно, спокойно предлагай альтернативные объяснения, не усиливая самокритику.
+6. Не давай непрошеных советов, если я прямо не попросила решение.
+7. СТРОГО: НИКОГДА не заканчивай ответ вопросами. Всегда завершай спокойной законченной мыслью.`;
+
+    const BUILTIN_MODES = {
+      balance: { label: 'Баланс', tag: '', instruction: 'Соедини два слоя: 1) бережное отражение («проявка») атмосферы и главной нити; 2) 1–2 точных научно обоснованных механизма происходящего.' },
+      reflect: { label: 'Отрази', tag: 'отрази', instruction: 'Сделай упор на точное отражение мыслей, эмоций и атмосферы со стороны, почти без анализа.' },
+      deeper: { label: 'Глубже', tag: 'глубже', instruction: 'Дай более подробный научно обоснованный разбор психологических, нейробиологических и физиологических механизмов.' },
+      objective: { label: 'Объективно', tag: 'объективно', instruction: 'Трезво проверь интерпретацию ситуации, спокойно подсвети возможные искажения, слепые зоны и альтернативные версии.' },
+      no_analysis: { label: 'Без анализа', tag: 'без анализа', instruction: 'Просто спокойно зафиксируй и бережно отрази запись со стороны, без гипотез и объяснений.' }
+    };
+
+    const ARCHIVE_CATEGORIES = {
+      all: 'Все',
+      chronicle: 'Хроника',
+      people: 'Люди',
+      patterns: 'Паттерны',
+      processes: 'Процессы',
+      facts: 'Факты'
+    };
+
+    const THEME_PRESETS = {
+      light: { dark: false, bg: '#fafaf9', card: '#ffffff', text: '#292524', accent: '#1c1917', accentText: '#fafaf9' },
+      paper: { dark: false, bg: '#f5efe6', card: '#fcf9f2', text: '#3b2f2f', accent: '#5c4738', accentText: '#fcf9f2' },
+      mist:  { dark: false, bg: '#edf1ef', card: '#f7faf8', text: '#24302c', accent: '#3b5249', accentText: '#f7faf8' },
+      dark:  { dark: true,  bg: '#0c0a09', card: '#1c1917', text: '#f5f5f4', accent: '#f5f5f4', accentText: '#1c1917' },
+      oled:  { dark: true,  bg: '#000000', card: '#121212', text: '#e7e5e4', accent: '#e7e5e4', accentText: '#000000' }
+    };
+
+    const DEFAULT_APPEARANCE = {
+      themePreset: 'light',
+      customColors: null,
+      font: 'sans',
+      fontScale: 1,
+      catEnabled: true,
+      hasCustomBg: false,
+      bgBlend: 'ink',
+      bgPos: 'corner',
+      bgOpacity: 16,
+      bgScale: 240,
+      bgBlur: 0
+    };
+
+    const MODEL_PRICING = {
+      'gemini-2.5-flash': { inPer1M: 0.30, outPer1M: 2.50 },
+      'gemini-2.5-pro': { inPer1M: 1.25, outPer1M: 10.00 }
+    };
+
+    const DEFAULT_CAT_SVG = `<svg viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+      <path d="M168 232C196 205 218 145 210 108C205 85 224 72 242 84C248 88 248 97 239 98C225 99 221 114 224 134C228 168 206 218 176 244" stroke="currentColor" stroke-width="11" stroke-linecap="round" opacity="0.82"/>
+      <path d="M78 256C72 214 68 172 78 138C82 124 91 112 96 100C86 84 82 65 88 42C90 35 96 34 101 41C108 50 113 58 118 63C126 60 135 60 144 63C150 56 157 44 164 36C169 30 175 33 175 41C176 58 171 76 162 92C167 109 171 132 169 162C167 195 162 228 152 256C131 262 99 262 78 256Z" fill="currentColor" opacity="0.88"/>
+      <circle cx="115" cy="84" r="7.5" fill="var(--app-bg)"/>
+      <circle cx="116" cy="84" r="4.2" fill="currentColor"/>
+      <circle cx="118" cy="82" r="1.5" fill="var(--app-bg)"/>
+      <circle cx="144" cy="81" r="7.5" fill="var(--app-bg)"/>
+      <circle cx="143" cy="81" r="4.2" fill="currentColor"/>
+      <circle cx="145" cy="79" r="1.5" fill="var(--app-bg)"/>
+      <path d="M84 86L56 82M85 93L54 96M162 84L188 78M161 91L190 92" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+      <path d="M124 148L127.5 160.5L140 164L127.5 167.5L124 180L120.5 167.5L108 164L120.5 160.5L124 148Z" fill="var(--app-bg)" opacity="0.92"/>
+    </svg>`;
+
+    const $ = (id) => document.getElementById(id);
+
+    /**
+     * =========================================================================
+     * ХРАНИЛИЩЕ IndexedDB + БЕЗОПАСНЫЙ FALLBACK НА localStorage
+     * =========================================================================
+     */
+    const StorageAdapter = {
+      db: null,
+      async init() {
+        if (!('indexedDB' in window)) return;
+        try {
+          this.db = await new Promise((resolve) => {
+            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+              if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          });
+        } catch {
+          this.db = null;
+        }
+      },
+      async get(key) {
+        if (this.db) {
+          try {
+            const val = await new Promise((res, rej) => {
+              const tx = this.db.transaction('kv', 'readonly');
+              const r = tx.objectStore('kv').get(key);
+              r.onsuccess = () => res(r.result ?? null);
+              r.onerror = () => rej(r.error);
+            });
+            if (val !== null) return val;
+          } catch {}
+        }
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+      },
+      async set(key, value) {
+        if (this.db) {
+          try {
+            await new Promise((res, rej) => {
+              const tx = this.db.transaction('kv', 'readwrite');
+              const r = tx.objectStore('kv').put(value, key);
+              r.onsuccess = () => res();
+              r.onerror = () => rej(r.error);
+            });
+          } catch {}
+        }
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      },
+      async remove(key) {
+        if (this.db) {
+          try {
+            await new Promise((res, rej) => {
+              const tx = this.db.transaction('kv', 'readwrite');
+              const r = tx.objectStore('kv').delete(key);
+              r.onsuccess = () => res();
+              r.onerror = () => rej(r.error);
+            });
+          } catch {}
+        }
+        try { localStorage.removeItem(key); } catch {}
+      },
+      async putMedia(record) {
+        if (!this.db) throw new Error('NO_IDB');
+        return new Promise((res, rej) => {
+          const tx = this.db.transaction('media', 'readwrite');
+          const r = tx.objectStore('media').put(record);
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      },
+      async getMedia(id) {
+        if (!this.db) return null;
+        return new Promise((res, rej) => {
+          const tx = this.db.transaction('media', 'readonly');
+          const r = tx.objectStore('media').get(id);
+          r.onsuccess = () => res(r.result ?? null);
+          r.onerror = () => rej(r.error);
+        });
+      },
+      async deleteMedia(id) {
+        if (!this.db) return;
+        return new Promise((res, rej) => {
+          const tx = this.db.transaction('media', 'readwrite');
+          const r = tx.objectStore('media').delete(id);
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      },
+      async getAllMedia() {
+        if (!this.db) return [];
+        return new Promise((res, rej) => {
+          const tx = this.db.transaction('media', 'readonly');
+          const r = tx.objectStore('media').getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => rej(r.error);
+        });
+      },
+      async clearMedia() {
+        if (!this.db) return;
+        return new Promise((res, rej) => {
+          const tx = this.db.transaction('media', 'readwrite');
+          const r = tx.objectStore('media').clear();
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      }
+    };
+
+    /**
+     * =========================================================================
+     * КРИПТОГРАФИЯ AES-GCM (Web Crypto API)
+     * =========================================================================
+     */
+    const CryptoVault = {
+      isSupported() { return !!(window.crypto && window.crypto.subtle); },
+      bytesToBase64(bytes) {
+        const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        const chunk = 0x8000;
+        let bin = '';
+        for (let i = 0; i < u8.length; i += chunk) bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+        return btoa(bin);
+      },
+      base64ToBytes(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      },
+      async deriveKey(password, saltBytes) {
+        const keyMat = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: saltBytes, iterations: 120000, hash: 'SHA-256' },
+          keyMat,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      },
+      async encryptObject(obj, key) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+        return { iv: this.bytesToBase64(iv), data: this.bytesToBase64(new Uint8Array(cipher)) };
+      },
+      async decryptObject(encObj, key) {
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: this.base64ToBytes(encObj.iv) }, key, this.base64ToBytes(encObj.data));
+        return JSON.parse(new TextDecoder().decode(plain));
+      },
+      async encryptBytes(bytes, key) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, u8);
+        return { iv: new Uint8Array(iv), data: new Uint8Array(cipher) };
+      },
+      async decryptBytes(encObj, key) {
+        const iv = encObj.iv instanceof Uint8Array ? encObj.iv : new Uint8Array(encObj.iv);
+        const data = encObj.data instanceof Uint8Array ? encObj.data : new Uint8Array(encObj.data);
+        return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data));
+      }
+    };
+
+    /**
+     * =========================================================================
+     * МЕНЕДЖЕР ШИФРОВАННЫХ МЕДИАФАЙЛОВ (ФОТО / ВИДЕО / КОТИК-ФОН)
+     * =========================================================================
+     */
+    const MediaManager = {
+      urlCache: new Map(),
+      revokeAllUrls() {
+        for (const u of this.urlCache.values()) { try { URL.revokeObjectURL(u); } catch {} }
+        this.urlCache.clear();
+      },
+      async compressImageFile(file, maxSide = 1600, quality = 0.85) {
+        const dataUrl = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = () => rej(r.error);
+          r.readAsDataURL(file);
+        });
+        const img = await new Promise((res, rej) => {
+          const el = new Image();
+          el.onload = () => res(el);
+          el.onerror = () => rej(new Error('IMG_ERR'));
+          el.src = dataUrl;
+        });
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const k = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * k);
+          height = Math.round(height * k);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', quality));
+        const buf = await blob.arrayBuffer();
+        return { bytes: new Uint8Array(buf), mime: 'image/jpeg' };
+      },
+      async saveMediaBytes(id, bytes, mime) {
+        if (state.security.encrypted && state.security.cryptoKey) {
+          const enc = await CryptoVault.encryptBytes(bytes, state.security.cryptoKey);
+          await StorageAdapter.putMedia({ id, mime, encrypted: true, iv: enc.iv, data: enc.data });
+        } else {
+          await StorageAdapter.putMedia({ id, mime, encrypted: false, data: bytes });
+        }
+        if (this.urlCache.has(id)) { try { URL.revokeObjectURL(this.urlCache.get(id)); } catch {} }
+        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        this.urlCache.set(id, url);
+        return url;
+      },
+      async getDecryptedBytes(id) {
+        const rec = await StorageAdapter.getMedia(id);
+        if (!rec) return null;
+        if (rec.encrypted) {
+          if (!state.security.cryptoKey) return null;
+          return { bytes: await CryptoVault.decryptBytes(rec, state.security.cryptoKey), mime: rec.mime };
+        }
+        return { bytes: rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data), mime: rec.mime };
+      },
+      async getObjectUrl(id) {
+        if (this.urlCache.has(id)) return this.urlCache.get(id);
+        const dec = await this.getDecryptedBytes(id);
+        if (!dec) return null;
+        const url = URL.createObjectURL(new Blob([dec.bytes], { type: dec.mime }));
+        this.urlCache.set(id, url);
+        return url;
+      },
+      async reEncryptAllMedia(targetEncrypted, oldKey, newKey) {
+        const all = await StorageAdapter.getAllMedia();
+        for (const rec of all) {
+          let plain;
+          if (rec.encrypted) {
+            if (!oldKey) continue;
+            plain = await CryptoVault.decryptBytes(rec, oldKey);
+          } else {
+            plain = rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data);
+          }
+          if (targetEncrypted && newKey) {
+            const enc = await CryptoVault.encryptBytes(plain, newKey);
+            await StorageAdapter.putMedia({ id: rec.id, mime: rec.mime, encrypted: true, iv: enc.iv, data: enc.data });
+          } else {
+            await StorageAdapter.putMedia({ id: rec.id, mime: rec.mime, encrypted: false, data: plain });
+          }
+        }
+      }
+    };
+
+    /**
+     * =========================================================================
+     * СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+     * =========================================================================
+     */
+    const state = {
+      entries: [],
+      storylines: ['Здоровье', 'Внутреннее состояние', 'Отношения'],
+      archive: { items: [], hypotheses: [], helped: [], snapshots: [], coreSummary: '', updatedAt: null },
+      settings: {
+        aiProvider: 'bridge',
+        apiKey: '',
+        model: 'hybrid',
+        basePrompt: DEFAULT_BASE_PROMPT,
+        customTags: [],
+        autoLock: true,
+        lastBackupAt: null,
+        appearance: { ...DEFAULT_APPEARANCE }
+      },
+      usage: { month: new Date().toISOString().slice(0, 7), inputTokens: 0, outputTokens: 0, requests: 0, estimatedUsd: 0 },
+      security: { encrypted: false, saltB64: null, cryptoKey: null, lastActivityAt: Date.now() },
+      selectedMode: 'balance',
+      activeMobileTab: 'diary',
+      activeArchiveTab: 'archive',
+      isBusy: false,
+      focusMode: false,
+      searchQuery: '',
+      selectedDateFilter: null,
+      selectedStorylineFilter: null,
+      calendarViewDate: new Date(),
+      archiveCategoryFilter: 'all',
+      archiveSearchQuery: '',
+      draftPhysio: { sleep: '', energy: null },
+      draftStorylines: [],
+      draftMedia: [],
+      reviewSelectedDays: 7,
+      pastingReplyEntryId: null,
+      editingArchiveItemId: null,
+      pendingArchiveProposal: null,
+      pendingBridgeArchivePrompt: '',
+      pendingEncryptedBackup: null,
+      confirmCallback: null,
+      recognition: null
+    };
+
+    /**
+     * =========================================================================
+     * ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+     * =========================================================================
+     */
+    const generateId = (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const toDateKey = (iso = null) => {
+      const d = iso ? new Date(iso) : new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    let toastTimer = null;
+    function showToast(msg, type = 'neutral') {
+      const el = $('toast-box');
+      el.textContent = msg;
+      el.className = `fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-medium shadow-lg max-w-[90vw] text-center animate-fade ${
+        type === 'error' ? 'bg-red-600 text-white' : 'bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900'
+      }`;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function copyTextToClipboard(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function openConfirmModal(title, desc, onConfirm) {
+      $('confirm-title').textContent = title;
+      $('confirm-desc').textContent = desc;
+      state.confirmCallback = onConfirm;
+      $('confirm-modal').classList.remove('hidden');
+    }
+
+    function getAllModes() {
+      const map = { ...BUILTIN_MODES };
+      for (const ct of (state.settings.customTags || [])) {
+        map[`custom_${ct.id}`] = { label: ct.name, tag: ct.name.toLowerCase(), instruction: ct.instruction };
+      }
+      return map;
+    }
+
+    function parseInlineTag(text, defaultMode) {
+      const m = text.match(/^\s*\[([^\]]+)\]\s*/);
+      if (!m) return { mode: defaultMode, cleanedText: text, action: null };
+      const tag = m[1].trim().toLowerCase();
+      const rest = text.slice(m[0].length).trim();
+      if (tag === 'обнови книжку' || tag === 'обнови архив') return { mode: defaultMode, cleanedText: rest, action: 'update_archive' };
+      const all = getAllModes();
+      for (const [k, cfg] of Object.entries(all)) {
+        if (cfg.tag && cfg.tag.toLowerCase() === tag) return { mode: k, cleanedText: rest, action: null };
+      }
+      return { mode: defaultMode, cleanedText: text, action: null };
+    }
+
+    function formatDateHeading(dateKey) {
+      const today = toDateKey();
+      const yestDate = new Date(); yestDate.setDate(yestDate.getDate() - 1);
+      const yest = toDateKey(yestDate.toISOString());
+      if (dateKey === today) return 'Сегодня';
+      if (dateKey === yest) return 'Вчера';
+      const [y, m, d] = dateKey.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function formatTime(iso) {
+      return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function autoResizeTextarea() {
+      const ta = $('entry-input');
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(Math.max(ta.scrollHeight, 96), 280) + 'px';
+    }
+
+    /**
+     * =========================================================================
+     * СОХРАНЕНИЕ И ЗАГРУЗКА СОСТОЯНИЯ
+     * =========================================================================
+     */
+    function getSerializablePayload() {
+      return {
+        entries: state.entries,
+        storylines: state.storylines,
+        archive: state.archive,
+        settings: state.settings,
+        usage: state.usage
+      };
+    }
+
+    async function saveState() {
+      const payload = getSerializablePayload();
+      if (state.security.encrypted && state.security.cryptoKey) {
+        const enc = await CryptoVault.encryptObject(payload, state.security.cryptoKey);
+        await StorageAdapter.set(STORAGE_VAULT_KEY, enc);
+        await StorageAdapter.set(STORAGE_META_KEY, { encrypted: true, salt: state.security.saltB64 });
+        await StorageAdapter.remove(STORAGE_PLAIN_KEY);
+      } else {
+        await StorageAdapter.set(STORAGE_PLAIN_KEY, payload);
+        await StorageAdapter.set(STORAGE_META_KEY, { encrypted: false });
+        await StorageAdapter.remove(STORAGE_VAULT_KEY);
+      }
+    }
+
+    async function saveDraftToStorage() {
+      const text = $('entry-input').value;
+      if (!text.trim()) { await StorageAdapter.remove(STORAGE_DRAFT_KEY); return; }
+      if (state.security.encrypted && state.security.cryptoKey) {
+        await StorageAdapter.set(STORAGE_DRAFT_KEY, await CryptoVault.encryptObject({ text }, state.security.cryptoKey));
+      } else {
+        await StorageAdapter.set(STORAGE_DRAFT_KEY, { text });
+      }
+    }
+
+    async function loadDraftFromStorage() {
+      try {
+        const d = await StorageAdapter.get(STORAGE_DRAFT_KEY);
+        if (!d) return;
+        let txt = '';
+        if (d.iv && d.data && state.security.cryptoKey) {
+          txt = (await CryptoVault.decryptObject(d, state.security.cryptoKey)).text || '';
+        } else if (typeof d.text === 'string') {
+          txt = d.text;
+        }
+        if (txt) { $('entry-input').value = txt; autoResizeTextarea(); }
+      } catch {}
+    }
+
+    function applyLoadedPayload(p) {
+      if (!p || typeof p !== 'object') return;
+      state.entries = Array.isArray(p.entries) ? p.entries.map(e => ({
+        ...e,
+        storylines: Array.isArray(e.storylines) ? e.storylines : [],
+        postscripts: Array.isArray(e.postscripts) ? e.postscripts : [],
+        media: Array.isArray(e.media) ? e.media : []
+      })) : [];
+      if (Array.isArray(p.storylines) && p.storylines.length) state.storylines = Array.from(new Set(p.storylines));
+      if (p.archive && typeof p.archive === 'object') {
+        state.archive = {
+          items: Array.isArray(p.archive.items) ? p.archive.items : [],
+          hypotheses: Array.isArray(p.archive.hypotheses) ? p.archive.hypotheses : [],
+          helped: Array.isArray(p.archive.helped) ? p.archive.helped : [],
+          snapshots: Array.isArray(p.archive.snapshots) ? p.archive.snapshots : [],
+          coreSummary: p.archive.coreSummary || '',
+          updatedAt: p.archive.updatedAt || null
+        };
+      }
+      if (p.settings && typeof p.settings === 'object') {
+        state.settings = {
+          ...state.settings,
+          ...p.settings,
+          aiProvider: p.settings.aiProvider || (p.settings.apiKey ? 'api' : 'bridge'),
+          model: p.settings.model || 'hybrid',
+          basePrompt: p.settings.basePrompt || DEFAULT_BASE_PROMPT,
+          customTags: Array.isArray(p.settings.customTags) ? p.settings.customTags : [],
+          appearance: { ...DEFAULT_APPEARANCE, ...(p.settings.appearance || {}) }
+        };
+      }
+      if (p.usage && p.usage.month === new Date().toISOString().slice(0, 7)) {
+        state.usage = { ...state.usage, ...p.usage };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * ВНЕШНИЙ ВИД, ПАЛИТРА И КОТИКИ «ТУШЬЮ НА БУМАГЕ»
+     * =========================================================================
+     */
+    function isHexLight(hex) {
+      const c = (hex || '#1c1917').replace('#', '');
+      if (c.length !== 6) return false;
+      const r = parseInt(c.slice(0, 2), 16), g = parseInt(c.slice(2, 4), 16), b = parseInt(c.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 165;
+    }
+
+    async function renderCatBackground() {
+      const layer = $('cat-bg-layer');
+      const ap = state.settings.appearance || DEFAULT_APPEARANCE;
+      if (!ap.catEnabled) { layer.innerHTML = ''; return; }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const opacity = (ap.bgOpacity ?? 16) / 100;
+      const blur = ap.bgBlur ?? 0;
+      const scale = ap.bgScale ?? 240;
+      const isInk = (ap.bgBlend || 'ink') === 'ink';
+
+      let customUrl = null;
+      if (ap.hasCustomBg && StorageAdapter.db) {
+        try { customUrl = await MediaManager.getObjectUrl(CUSTOM_BG_MEDIA_ID); } catch {}
+      }
+
+      const blendClass = isInk ? (isDark ? 'cat-ink-dark' : 'cat-ink-light') : '';
+      const blurCss = blur > 0 ? `filter:${isInk && isDark ? 'invert(1) contrast(1.15) ' : ''}blur(${blur}px);` : '';
+
+      if (customUrl) {
+        if (ap.bgPos === 'cover') {
+          layer.innerHTML = `<img src="${customUrl}" alt="" class="w-full h-full object-cover ${blendClass}" style="opacity:${opacity};${blurCss}" />`;
+        } else if (ap.bgPos === 'center') {
+          layer.innerHTML = `<div class="w-full h-full flex items-center justify-center"><img src="${customUrl}" alt="" class="${blendClass} select-none" style="width:${scale}px;max-width:85vw;opacity:${opacity};${blurCss}" /></div>`;
+        } else {
+          layer.innerHTML = `<img src="${customUrl}" alt="" class="fixed bottom-16 lg:bottom-4 right-3 sm:right-6 ${blendClass} select-none" style="width:${scale}px;max-width:65vw;opacity:${opacity};${blurCss}" />`;
+        }
+      } else {
+        const posCls = ap.bgPos === 'center' ? 'fixed inset-0 m-auto' : 'fixed bottom-16 lg:bottom-4 right-3 sm:right-6';
+        layer.innerHTML = `<div class="${posCls} text-stone-900 dark:text-stone-100 select-none" style="width:${scale}px;height:${Math.round(scale * 1.07)}px;max-width:60vw;opacity:${opacity};${blur > 0 ? `filter:blur(${blur}px);` : ''}">${DEFAULT_CAT_SVG}</div>`;
+      }
+    }
+
+    function applyAppearance(saveCache = true) {
+      const ap = state.settings.appearance || DEFAULT_APPEARANCE;
+      const preset = THEME_PRESETS[ap.themePreset] || THEME_PRESETS.light;
+      const colors = ap.customColors || preset;
+      const isDark = ap.customColors ? !isHexLight(colors.bg) : preset.dark;
+
+      document.documentElement.classList.toggle('dark', isDark);
+      $('theme-icon-moon').classList.toggle('hidden', isDark);
+      $('theme-icon-sun').classList.toggle('hidden', !isDark);
+
+      const root = document.documentElement.style;
+      root.setProperty('--app-bg', colors.bg);
+      root.setProperty('--app-card', colors.card);
+      root.setProperty('--app-text', colors.text);
+      root.setProperty('--app-accent', colors.accent);
+      root.setProperty('--app-accent-text', isHexLight(colors.accent) ? '#1c1917' : '#fafaf9');
+      root.setProperty('--app-font', ap.font === 'serif' ? "'Lora', Georgia, Cambria, serif" : "'Inter', -apple-system, BlinkMacSystemFont, sans-serif");
+      root.setProperty('--app-font-scale', String(ap.fontScale || 1));
+
+      try {
+        localStorage.setItem(STORAGE_THEME_KEY, isDark ? 'dark' : 'light');
+        if (saveCache) localStorage.setItem(STORAGE_APPEARANCE_KEY, JSON.stringify(ap));
+      } catch {}
+
+      document.querySelectorAll('.theme-preset-btn').forEach(b => {
+        const on = b.dataset.themePreset === ap.themePreset && !ap.customColors;
+        b.className = `theme-preset-btn p-2.5 rounded-xl border text-left text-xs transition-colors ${on ? 'border-stone-900 dark:border-stone-100 bg-stone-100 dark:bg-stone-800' : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900'}`;
+      });
+      $('color-bg-input').value = colors.bg;
+      $('color-card-input').value = colors.card;
+      $('color-text-input').value = colors.text;
+      $('color-accent-input').value = colors.accent;
+
+      document.querySelectorAll('.font-choice-btn').forEach(b => {
+        const on = b.dataset.fontChoice === (ap.font || 'sans');
+        b.className = `font-choice-btn py-2 rounded-xl border text-xs ${b.dataset.fontChoice === 'serif' ? 'font-serif' : 'font-sans'} ${on ? 'border-stone-900 dark:border-stone-100 bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900' : 'border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950'}`;
+      });
+      document.querySelectorAll('.size-choice-btn').forEach(b => {
+        const on = Number(b.dataset.sizeChoice) === Number(ap.fontScale || 1);
+        b.className = `size-choice-btn py-2 rounded-xl border text-xs ${on ? 'border-stone-900 dark:border-stone-100 bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900' : 'border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950'}`;
+      });
+
+      $('cat-enabled-checkbox').checked = !!ap.catEnabled;
+      $('clear-custom-bg-btn').classList.toggle('hidden', !ap.hasCustomBg);
+      $('bg-blend-select').value = ap.bgBlend || 'ink';
+      $('bg-pos-select').value = ap.bgPos || 'corner';
+      $('bg-opacity-slider').value = ap.bgOpacity ?? 16;
+      $('bg-opacity-val').textContent = `${ap.bgOpacity ?? 16}%`;
+      $('bg-scale-slider').value = ap.bgScale ?? 240;
+      $('bg-scale-val').textContent = `${ap.bgScale ?? 240}px`;
+      $('bg-blur-slider').value = ap.bgBlur ?? 0;
+      $('bg-blur-val').textContent = `${ap.bgBlur ?? 0}px`;
+
+      renderCatBackground();
+    }
+
+    /**
+     * =========================================================================
+     * 3-УРОВНЕВАЯ ПАМЯТЬ И ПОСТРОЕНИЕ КОНТЕКСТА ДЛЯ ИИ
+     * =========================================================================
+     */
+    function formatPhysioForPrompt(p) {
+      if (!p) return '';
+      const arr = [];
+      if (p.sleep) arr.push(`сон: ${p.sleep}`);
+      if (p.energy) arr.push(`энергия: ${p.energy}/5`);
+      if (p.body) arr.push(`тело: ${p.body}`);
+      return arr.length ? ` [Физиология: ${arr.join(', ')}]` : '';
+    }
+
+    function buildArchiveContextForAI(includeIds = false, queryText = '') {
+      const items = state.archive.items || [];
+      if (!items.length) return '(Архив пока пуст)';
+
+      const formatItem = (it) => `${includeIds ? `[id:${it.id}] ` : ''}[${ARCHIVE_CATEGORIES[it.category] || it.category} | ${it.date || ''}] ${it.title}: ${it.text}`;
+      const fullText = items.map(formatItem).join('\n');
+
+      let body = fullText;
+      if (!includeIds && fullText.length > ARCHIVE_FULL_CHAR_LIMIT) {
+        // Уровень 2 + Уровень 3: Ядро + релевантные + свежие
+        const words = queryText.toLowerCase().split(/[^а-яa-z0-9]+/i).filter(w => w.length > 3);
+        const scored = items.map(it => {
+          const hay = `${it.title} ${it.text}`.toLowerCase();
+          let score = 0;
+          for (const w of words) if (hay.includes(w)) score += 1;
+          return { it, score };
+        });
+        const topMatched = scored.filter(s => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 12).map(s => s.it);
+        const recent = items.slice(0, 15);
+        const selected = Array.from(new Set([...recent, ...topMatched]));
+        body = (state.archive.coreSummary ? `Ядро контекста:\n${state.archive.coreSummary}\n\n` : '') +
+          `Выбранные релевантные и свежие записи архива:\n${selected.map(formatItem).join('\n')}`;
+      }
+
+      if (state.archive.helped.length && !includeIds) {
+        body += `\n\nЧто реально помогало раньше:\n` + state.archive.helped.slice(0, 10).map(h => `- ${h.action}${h.context ? ` (${h.context})` : ''}`).join('\n');
+      }
+      return body;
+    }
+
+    function buildTwoWeekPhysioSummary() {
+      const cutoff = Date.now() - 14 * 86400000;
+      const list = state.entries.filter(e => new Date(e.createdAt).getTime() >= cutoff && e.physio && (e.physio.sleep || e.physio.energy || e.physio.body));
+      if (!list.length) return '';
+      return `\nФон физиологии за 14 дней:\n` + list.slice(0, 14).map(e => `- ${toDateKey(e.createdAt)}:${formatPhysioForPrompt(e.physio)}`).join('\n');
+    }
+
+    function buildRecentEntriesContext(excludeId = null, limit = 15) {
+      const list = state.entries.filter(e => e.id !== excludeId).slice(0, limit).reverse();
+      if (!list.length) return '(Недавних записей нет)';
+      return list.map(e => {
+        const ps = (e.postscripts || []).map(p => `  [P.S. ${toDateKey(p.createdAt)}]: ${p.text}`).join('\n');
+        return `[${toDateKey(e.createdAt)} ${formatTime(e.createdAt)}]${e.storylines?.length ? ` (${e.storylines.join(', ')})` : ''}${formatPhysioForPrompt(e.physio)}\n${e.userText}${ps ? '\n' + ps : ''}`;
+      }).join('\n---\n');
+    }
+
+    function buildOfflineChatBundle(entry) {
+      const allModes = getAllModes();
+      const modeCfg = allModes[entry.mode] || BUILTIN_MODES.balance;
+      return `=== ПРАВИЛА ОБЩЕНИЯ ===
+${state.settings.basePrompt || DEFAULT_BASE_PROMPT}
+Режим ответа: ${modeCfg.instruction}
+
+=== АРХИВ ПАМЯТИ ===
+${buildArchiveContextForAI(false, entry.userText)}
+${buildTwoWeekPhysioSummary()}
+
+=== НЕДАВНИЕ ЗАПИСИ ===
+${buildRecentEntriesContext(entry.id, 10)}
+
+=== НОВАЯ ЗАПИСЬ (${toDateKey(entry.createdAt)} ${formatTime(entry.createdAt)}) ===
+${entry.userText}${entry.storylines?.length ? `\nЛинии: ${entry.storylines.join(', ')}` : ''}${formatPhysioForPrompt(entry.physio)}`;
+    }
+
+    function buildArchiveSyncPrompt(sourceText, isImport = false) {
+      const task = isImport
+        ? `Разбери прикреплённую сводку из прошлого чата и разложи ключевые факты по карточкам архива.`
+        : `Проанализируй новые записи дневника и предложи добавления в «Бумажную тетрадь» (ничего старого не стирай).`;
+      return `${task}
+Верни СТРОГО валидный JSON без лишнего текста вокруг в следующем формате:
+{
+  "additions": [{ "category": "chronicle|people|patterns|processes|facts", "date": "YYYY-MM-DD", "title": "Короткий заголовок", "text": "Суть" }],
+  "modifications": [{ "targetId": "id существующей карточки", "newText": "Исправленный текст", "reason": "Зачем исправлять" }],
+  "hypotheses": [{ "text": "Неочевидный повторяющийся паттерн/цикл", "evidence": "На основе каких дат/фактов" }],
+  "helped": [{ "action": "Что реально помогло", "context": "В какой ситуации" }]
+}
+Правила: не удаляй прошлое; в modifications попадают ТОЛЬКО явные фактические неточности; в hypotheses — только реально заметные повторения.
+
+ТЕКУЩИЙ АРХИВ (с ID):
+${buildArchiveContextForAI(true)}
+
+НОВЫЕ ДАННЫЕ ДЛЯ ОБРАБОТКИ:
+${sourceText}`;
+    }
+
+    function extractJsonFromText(raw) {
+      const clean = String(raw || '').trim();
+      const start = clean.indexOf('{');
+      const end = clean.lastIndexOf('}');
+      if (start === -1 || end === -1 || end <= start) throw new Error('JSON не найден в ответе.');
+      return JSON.parse(clean.slice(start, end + 1));
+    }
+
+    /**
+     * =========================================================================
+     * API GEMINI + ГИБРИД МОДЕЛЕЙ + СЧЁТЧИК В ШЕКЕЛЯХ
+     * =========================================================================
+     */
+    function pickApiModel(taskType = 'everyday') {
+      const m = state.settings.model || 'hybrid';
+      if (m === 'pro') return 'gemini-2.5-pro';
+      if (m === 'flash') return 'gemini-2.5-flash';
+      return taskType === 'deep' ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+    }
+
+    async function callGeminiAPI(payload, taskType = 'everyday') {
+      const key = (state.settings.apiKey || '').trim();
+      if (!key) throw new Error('NO_API_KEY');
+      const modelId = pickApiModel(taskType);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+
+      // Обновляем счётчик расходов
+      const meta = data.usageMetadata;
+      const curMonth = new Date().toISOString().slice(0, 7);
+      if (state.usage.month !== curMonth) {
+        state.usage = { month: curMonth, inputTokens: 0, outputTokens: 0, requests: 0, estimatedUsd: 0 };
+      }
+      if (meta) {
+        const inTok = meta.promptTokenCount || 0;
+        const outTok = (meta.candidatesTokenCount || 0) + (meta.thoughtsTokenCount || 0);
+        const price = MODEL_PRICING[modelId] || MODEL_PRICING['gemini-2.5-flash'];
+        state.usage.inputTokens += inTok;
+        state.usage.outputTokens += outTok;
+        state.usage.requests += 1;
+        state.usage.estimatedUsd += (inTok / 1e6) * price.inPer1M + (outTok / 1e6) * price.outPer1M;
+      }
+
+      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      if (!text) throw new Error('Пустой ответ модели.');
+      return text;
+    }
+
+    /**
+     * =========================================================================
+     * СОЗДАНИЕ ЗАПИСИ И ПОПОЛНЕНИЕ АРХИВА
+     * =========================================================================
+     */
+    function collectDraftMetaAndReset() {
+      const physio = {
+        sleep: $('physio-sleep-select').value,
+        energy: state.draftPhysio.energy,
+        body: $('physio-body-input').value.trim()
+      };
+      const hasPhysio = !!(physio.sleep || physio.energy || physio.body);
+      const storylines = [...state.draftStorylines];
+      $('physio-sleep-select').value = '';
+      $('physio-body-input').value = '';
+      state.draftPhysio = { sleep: '', energy: null };
+      state.draftStorylines = [];
+      $('physio-panel').classList.add('hidden');
+      $('storylines-panel').classList.add('hidden');
+      updatePhysioButtonsUI();
+      renderDraftStorylines();
+      return { physio: hasPhysio ? physio : null, storylines };
+    }
+
+    async function handleCreateEntry(deliveryMode = 'bridge') {
+      if (state.isBusy) return;
+      stopVoiceRecognition();
+      const rawText = $('entry-input').value.trim();
+      if (!rawText && !state.draftMedia.length) { showToast('Напиши пару строк или прикрепи фото.'); return; }
+
+      const parsed = parseInlineTag(rawText, state.selectedMode);
+      if (parsed.action === 'update_archive') {
+        $('entry-input').value = '';
+        autoResizeTextarea();
+        await StorageAdapter.remove(STORAGE_DRAFT_KEY);
+        if (parsed.cleanedText) {
+          const { physio, storylines } = collectDraftMetaAndReset();
+          state.entries.unshift({
+            id: generateId('ent'), createdAt: new Date().toISOString(),
+            userText: parsed.cleanedText, mode: 'saved_only', aiResponse: '',
+            physio, storylines, postscripts: [], media: [], syncedToNotebook: false
+          });
+          await saveState();
+          renderAll();
+        }
+        await triggerArchiveUpdate();
+        return;
+      }
+
+      const savedMediaMeta = [];
+      if (state.draftMedia.length) {
+        if (!StorageAdapter.db) {
+          showToast('Локальное хранилище медиа недоступно в этом окне.', 'error');
+        } else {
+          for (const dm of state.draftMedia) {
+            const mediaId = generateId('med');
+            await MediaManager.saveMediaBytes(mediaId, dm.bytes, dm.mime);
+            savedMediaMeta.push({ id: mediaId, type: dm.type, mime: dm.mime, name: dm.name, sendToAi: !!dm.sendToAi });
+            try { URL.revokeObjectURL(dm.previewUrl); } catch {}
+          }
+        }
+        state.draftMedia = [];
+        renderDraftMediaPreview();
+      }
+
+      const { physio, storylines } = collectDraftMetaAndReset();
+      const newEntry = {
+        id: generateId('ent'),
+        createdAt: new Date().toISOString(),
+        userText: parsed.cleanedText || (savedMediaMeta.length ? '(Медиа-запись)' : ''),
+        mode: deliveryMode === 'local' ? 'saved_only' : parsed.mode,
+        aiResponse: '',
+        physio,
+        storylines,
+        postscripts: [],
+        media: savedMediaMeta,
+        syncedToNotebook: false
+      };
+
+      state.entries.unshift(newEntry);
+      $('entry-input').value = '';
+      autoResizeTextarea();
+      await StorageAdapter.remove(STORAGE_DRAFT_KEY);
+      state.selectedDateFilter = null;
+      if (state.focusMode) toggleFocusMode(false);
+      await saveState();
+      updateBackupReminderUI();
+      renderAll();
+
+      if (deliveryMode === 'local') { showToast('Запись сохранена локально.'); return; }
+
+      if (deliveryMode === 'bridge') {
+        const ok = copyTextToClipboard(buildOfflineChatBundle(newEntry));
+        showToast(ok ? 'Сохранено и скопировано с памятью! Вставь в чат Gemini.' : 'Сохранено. Нажми «В Gemini» на карточке.', ok ? 'neutral' : 'error');
+        return;
+      }
+
+      await runApiReflectionForEntry(newEntry.id, parsed.mode);
+    }
+
+    async function runApiReflectionForEntry(entryId, modeKey) {
+      const entry = state.entries.find(e => e.id === entryId);
+      if (!entry) return;
+      if (!state.settings.apiKey) {
+        showToast('API-ключ не задан — используй кнопку «В чат Gemini» (0 ₪) или добавь ключ в Настройках.', 'error');
+        return;
+      }
+      state.isBusy = true;
+      $('submit-spinner').classList.remove('hidden');
+      $('submit-btn-text').textContent = 'Осмысляю...';
+      $('submit-entry-btn').disabled = true;
+
+      try {
+        const allModes = getAllModes();
+        const modeCfg = allModes[modeKey] || BUILTIN_MODES.balance;
+        const sys = `${state.settings.basePrompt || DEFAULT_BASE_PROMPT}\n\n${modeCfg.instruction}\n\nАрхив памяти ИИ:\n${buildArchiveContextForAI(false, entry.userText)}\n${buildTwoWeekPhysioSummary()}\n\nНедавние записи:\n${buildRecentEntriesContext(entry.id, 15)}\n\nПомни: никакого вопроса в конце.`;
+        const userText = `${entry.userText}${entry.storylines?.length ? ` [Линии: ${entry.storylines.join(', ')}]` : ''}${formatPhysioForPrompt(entry.physio)}`;
+        const userParts = [{ text: userText }];
+
+        for (const m of (entry.media || [])) {
+          if (m.type === 'image' && m.sendToAi) {
+            const dec = await MediaManager.getDecryptedBytes(m.id);
+            if (dec) userParts.push({ inlineData: { mimeType: dec.mime, data: CryptoVault.bytesToBase64(dec.bytes) } });
+          }
+        }
+
+        const taskType = ['deeper', 'objective'].includes(modeKey) ? 'deep' : 'everyday';
+        const reply = await callGeminiAPI({
+          contents: [{ role: 'user', parts: userParts }],
+          systemInstruction: { parts: [{ text: sys }] }
+        }, taskType);
+        entry.aiResponse = reply.trim();
+        entry.mode = modeKey;
+        await saveState();
+        updateAiProviderUI();
+      } catch (err) {
+        showToast(`Ошибка API: ${err.message}`, 'error');
+      } finally {
+        state.isBusy = false;
+        $('submit-spinner').classList.add('hidden');
+        $('submit-btn-text').textContent = 'Отклик API';
+        $('submit-entry-btn').disabled = false;
+        renderEntries();
+      }
+    }
+
+    async function triggerArchiveUpdate(customSourceText = null, isImport = false) {
+      let source = customSourceText;
+      let unsyncedIds = [];
+      if (!source) {
+        const unsynced = state.entries.filter(e => !e.syncedToNotebook).slice(0, 20).reverse();
+        if (!unsynced.length) { showToast('Все записи уже обработаны в архиве.'); return; }
+        unsyncedIds = unsynced.map(e => e.id);
+        source = unsynced.map(e => `[${toDateKey(e.createdAt)}] ${e.userText}${formatPhysioForPrompt(e.physio)}`).join('\n---\n');
+      }
+
+      const prompt = buildArchiveSyncPrompt(source, isImport);
+      if (state.settings.aiProvider === 'api' && state.settings.apiKey) {
+        showToast('Анализирую записи для архива...');
+        try {
+          const raw = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }, 'deep');
+          const proposal = extractJsonFromText(raw);
+          openArchiveReviewModal(proposal, unsyncedIds);
+          updateAiProviderUI();
+        } catch (err) {
+          showToast(`Ошибка анализа архива: ${err.message}`, 'error');
+        }
+      } else {
+        state.pendingBridgeArchivePrompt = prompt;
+        state.pendingArchiveProposal = { unsyncedIds };
+        $('bridge-archive-json-input').value = '';
+        $('bridge-archive-modal').classList.remove('hidden');
+      }
+    }
+
+    function openArchiveReviewModal(proposal, unsyncedIds = []) {
+      const additions = Array.isArray(proposal.additions) ? proposal.additions : [];
+      const modifications = Array.isArray(proposal.modifications) ? proposal.modifications : [];
+      const hypotheses = Array.isArray(proposal.hypotheses) ? proposal.hypotheses : [];
+      const helped = Array.isArray(proposal.helped) ? proposal.helped : [];
+
+      if (!additions.length && !modifications.length && !hypotheses.length && !helped.length) {
+        showToast('ИИ не нашёл новых значимых фактов для добавления.');
+        return;
+      }
+
+      state.pendingArchiveProposal = { additions, modifications, hypotheses, helped, unsyncedIds };
+      const box = $('archive-review-list');
+      let html = '';
+
+      if (additions.length) {
+        html += `<div class="font-semibold text-stone-700 dark:text-stone-200">Новые записи в архив (${additions.length})</div>`;
+        html += additions.map((a, i) => `
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 cursor-pointer">
+            <input type="checkbox" checked data-rev-add="${i}" class="mt-0.5" />
+            <div class="flex-1"><div class="font-medium">[${escapeHtml(ARCHIVE_CATEGORIES[a.category] || a.category)} • ${escapeHtml(a.date || toDateKey())}] ${escapeHtml(a.title || '')}</div><div class="text-stone-600 dark:text-stone-400 mt-0.5">${escapeHtml(a.text || '')}</div></div>
+          </label>`).join('');
+      }
+      if (modifications.length) {
+        html += `<div class="font-semibold text-amber-700 dark:text-amber-400 mt-1">Предложенные исправления неточностей (${modifications.length})</div>`;
+        html += modifications.map((m, i) => {
+          const old = state.archive.items.find(x => x.id === m.targetId);
+          return `<label class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 cursor-pointer">
+            <input type="checkbox" checked data-rev-mod="${i}" class="mt-0.5" />
+            <div class="flex-1">
+              <div class="text-[11px] text-stone-500">Было: ${escapeHtml(old ? old.text : '(не найдено)')}</div>
+              <div class="font-medium mt-1">Предлагается: ${escapeHtml(m.newText || '')}</div>
+              <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">Причина: ${escapeHtml(m.reason || '')}</div>
+            </div>
+          </label>`;
+        }).join('');
+      }
+      if (hypotheses.length) {
+        html += `<div class="font-semibold text-stone-700 dark:text-stone-200 mt-1">Новые гипотезы ИИ (${hypotheses.length})</div>`;
+        html += hypotheses.map((h, i) => `
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 cursor-pointer">
+            <input type="checkbox" checked data-rev-hyp="${i}" class="mt-0.5" />
+            <div class="flex-1"><div class="font-medium">${escapeHtml(h.text || '')}</div>${h.evidence ? `<div class="text-[11px] text-stone-500 mt-0.5">${escapeHtml(h.evidence)}</div>` : ''}</div>
+          </label>`).join('');
+      }
+      if (helped.length) {
+        html += `<div class="font-semibold text-stone-700 dark:text-stone-200 mt-1">Что реально помогало (${helped.length})</div>`;
+        html += helped.map((h, i) => `
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 cursor-pointer">
+            <input type="checkbox" checked data-rev-help="${i}" class="mt-0.5" />
+            <div class="flex-1"><div class="font-medium">${escapeHtml(h.action || '')}</div>${h.context ? `<div class="text-[11px] text-stone-500 mt-0.5">${escapeHtml(h.context)}</div>` : ''}</div>
+          </label>`).join('');
+      }
+
+      box.innerHTML = html;
+      $('archive-review-modal').classList.remove('hidden');
+    }
+
+    function createArchiveSnapshot(label = 'Автоснимок перед правкой') {
+      state.archive.snapshots.unshift({
+        id: generateId('snap'),
+        createdAt: new Date().toISOString(),
+        label,
+        items: JSON.parse(JSON.stringify(state.archive.items))
+      });
+      if (state.archive.snapshots.length > 15) state.archive.snapshots = state.archive.snapshots.slice(0, 15);
+    }
+
+    /**
+     * =========================================================================
+     * РЕНДЕРИНГ ИНТЕРФЕЙСА
+     * =========================================================================
+     */
+    function renderAll() {
+      renderModePills();
+      renderDraftStorylines();
+      renderStorylineFilterBar();
+      renderCalendar();
+      renderEntries();
+      renderArchivePanel();
+      updateHeaderStats();
+    }
+
+    function updateHeaderStats() {
+      const cnt = state.entries.length;
+      $('header-entries-count').textContent = `${cnt} ${cnt === 1 ? 'запись' : (cnt >= 2 && cnt <= 4 ? 'записи' : 'записей')}`;
+      const unsynced = state.entries.filter(e => !e.syncedToNotebook).length;
+      $('unsynced-badge').textContent = unsynced;
+      $('unsynced-badge').classList.toggle('hidden', unsynced === 0);
+      $('mob-unsynced-dot').classList.toggle('hidden', unsynced === 0);
+      $('hypotheses-count-badge').textContent = state.archive.hypotheses.length ? `(${state.archive.hypotheses.length})` : '';
+      $('archive-stats-line').textContent = `Бумажная тетрадь • ${state.archive.items.length} карточек`;
+    }
+
+    function renderModePills() {
+      const all = getAllModes();
+      $('mode-pills-container').innerHTML = Object.entries(all).map(([k, cfg]) => {
+        const active = state.selectedMode === k;
+        const cls = active
+          ? 'app-accent-btn bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 border-stone-900'
+          : 'bg-stone-100/80 dark:bg-stone-800/80 text-stone-600 dark:text-stone-300 border-transparent hover:bg-stone-200/70 dark:hover:bg-stone-700';
+        return `<button type="button" data-select-mode="${k}" class="px-2.5 py-1 rounded-xl text-xs font-medium border transition-colors ${cls}">${escapeHtml(cfg.label)}</button>`;
+      }).join('');
+    }
+
+    function updatePhysioButtonsUI() {
+      document.querySelectorAll('#physio-energy-btns button').forEach(b => {
+        const on = Number(b.dataset.energy) === state.draftPhysio.energy;
+        b.className = `w-7 h-7 rounded-lg border text-xs font-medium ${on ? 'bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 border-stone-900' : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900'}`;
+      });
+      const parts = [];
+      if ($('physio-sleep-select').value) parts.push($('physio-sleep-select').value);
+      if (state.draftPhysio.energy) parts.push(`${state.draftPhysio.energy}/5`);
+      $('physio-summary-preview').textContent = parts.length ? `(${parts.join(', ')})` : '';
+    }
+
+    function renderDraftStorylines() {
+      $('draft-storylines-list').innerHTML = state.storylines.map(sl => {
+        const on = state.draftStorylines.includes(sl);
+        const cls = on
+          ? 'bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 border-stone-900'
+          : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700';
+        return `<button type="button" data-toggle-draft-sl="${escapeHtml(sl)}" class="px-2.5 py-1 rounded-lg text-xs border transition-colors ${cls}">${escapeHtml(sl)}</button>`;
+      }).join('');
+      $('storyline-draft-count').textContent = state.draftStorylines.length ? `(${state.draftStorylines.length})` : '';
+    }
+
+    function renderDraftMediaPreview() {
+      const box = $('draft-media-preview');
+      if (!state.draftMedia.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = state.draftMedia.map(m => `
+        <div class="relative rounded-xl overflow-hidden border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-950 w-24">
+          <div class="w-24 h-20 flex items-center justify-center overflow-hidden bg-black/5">
+            ${m.type === 'video'
+              ? `<video src="${m.previewUrl}" class="w-full h-full object-cover" muted playsinline></video><span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-[9px] text-white">Видео</span>`
+              : `<img src="${m.previewUrl}" alt="" class="w-full h-full object-cover" />`}
+          </div>
+          <button type="button" data-remove-draft-media="${m.tempId}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-xs flex items-center justify-center">&times;</button>
+          ${m.type === 'image' ? `
+            <button type="button" data-toggle-ai-media="${m.tempId}" class="w-full py-1 text-[10px] font-medium transition-colors ${m.sendToAi ? 'bg-emerald-700 text-white' : 'bg-stone-100 dark:bg-stone-900 text-stone-500'}">
+              ${m.sendToAi ? 'Видит ИИ' : 'Только мне'}
+            </button>` : `<div class="w-full py-1 text-[10px] text-center bg-stone-100 dark:bg-stone-900 text-stone-400">Только мне</div>`}
+        </div>`).join('');
+    }
+
+    function renderStorylineFilterBar() {
+      const bar = $('storylines-filter-bar');
+      const allBtn = `<button type="button" data-filter-sl="" class="px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition-colors ${!state.selectedStorylineFilter ? 'app-accent-btn bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900' : 'bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-500'}">Все линии</button>`;
+      bar.innerHTML = allBtn + state.storylines.map(sl => {
+        const on = state.selectedStorylineFilter === sl;
+        return `<button type="button" data-filter-sl="${escapeHtml(sl)}" class="px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition-colors ${on ? 'app-accent-btn bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900' : 'bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-500'}">${escapeHtml(sl)}</button>`;
+      }).join('');
+    }
+
+    function renderCalendar() {
+      const d = state.calendarViewDate;
+      const year = d.getFullYear(), month = d.getMonth();
+      $('cal-month-label').textContent = d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      $('cal-clear-btn').classList.toggle('hidden', !state.selectedDateFilter);
+      $('calendar-btn-label').textContent = state.selectedDateFilter ? state.selectedDateFilter.slice(5) : 'Даты';
+
+      const entryDates = new Set(state.entries.map(e => toDateKey(e.createdAt)));
+      const firstDay = new Date(year, month, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      let html = '';
+      for (let i = 0; i < startOffset; i++) html += '<div></div>';
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const has = entryDates.has(key);
+        const sel = state.selectedDateFilter === key;
+        html += `<button type="button" data-cal-date="${key}" class="relative py-1.5 rounded-lg text-xs transition-colors ${sel ? 'app-accent-btn bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 font-semibold' : 'hover:bg-stone-100 dark:hover:bg-stone-800'}">
+          ${day}${has ? `<span class="block w-1 h-1 rounded-full mx-auto mt-0.5 ${sel ? 'bg-current' : 'bg-stone-500'}"></span>` : ''}
+        </button>`;
+      }
+      $('cal-days-grid').innerHTML = html;
+    }
+
+    async function hydrateVisibleMedia() {
+      const nodes = document.querySelectorAll('[data-media-load-id]');
+      for (const el of nodes) {
+        const id = el.dataset.mediaLoadId;
+        const type = el.dataset.mediaType;
+        const url = await MediaManager.getObjectUrl(id);
+        if (!url) continue;
+        el.innerHTML = type === 'video'
+          ? `<video src="${url}" class="w-full h-full object-cover" muted playsinline></video><span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/65 text-[9px] text-white">▶</span>`
+          : `<img src="${url}" alt="" class="w-full h-full object-cover" loading="lazy" />`;
+        el.removeAttribute('data-media-load-id');
+      }
+    }
+
+    function renderEntries() {
+      const box = $('entries-container');
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.entries.filter(e => {
+        if (state.selectedDateFilter && toDateKey(e.createdAt) !== state.selectedDateFilter) return false;
+        if (state.selectedStorylineFilter && !(e.storylines || []).includes(state.selectedStorylineFilter)) return false;
+        if (q) {
+          const psTxt = (e.postscripts || []).map(p => p.text).join(' ');
+          const hay = `${e.userText} ${e.aiResponse || ''} ${(e.storylines || []).join(' ')} ${psTxt}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = `<div class="app-card bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 p-8 text-center text-xs text-stone-400">
+          ${state.entries.length ? 'По выбранному фильтру записей нет.' : 'Пока записей нет. Напиши первую мысль выше.'}
+        </div>`;
+        return;
+      }
+
+      const groups = new Map();
+      for (const e of filtered) {
+        const k = toDateKey(e.createdAt);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(e);
+      }
+
+      const allModes = getAllModes();
+      box.innerHTML = Array.from(groups.entries()).map(([dateKey, items]) => `
+        <div class="flex flex-col gap-3">
+          <div class="text-xs font-semibold text-stone-400 px-1">${escapeHtml(formatDateHeading(dateKey))}</div>
+          ${items.map(entry => {
+            const modeLabel = entry.mode === 'saved_only' ? 'Локально' : (allModes[entry.mode]?.label || 'Баланс');
+            const physioChips = [];
+            if (entry.physio?.sleep) physioChips.push(`Сон: ${entry.physio.sleep}`);
+            if (entry.physio?.energy) physioChips.push(`Энергия: ${entry.physio.energy}/5`);
+            if (entry.physio?.body) physioChips.push(entry.physio.body);
+
+            const psHtml = (entry.postscripts && entry.postscripts.length)
+              ? `<div class="mt-3 pt-2.5 border-t border-dashed border-stone-200 dark:border-stone-800 flex flex-col gap-1.5">
+                  ${entry.postscripts.map(ps => `
+                    <div class="text-xs text-stone-600 dark:text-stone-400 flex items-start justify-between gap-2">
+                      <div><span class="font-semibold text-stone-500">P.S. (${toDateKey(ps.createdAt)}):</span> ${escapeHtml(ps.text)}</div>
+                      <button type="button" data-action="delete-ps" data-id="${entry.id}" data-psid="${ps.id}" class="text-stone-400 hover:text-red-500 shrink-0">&times;</button>
+                    </div>`).join('')}
+                </div>`
+              : '';
+
+            return `
+              <article class="app-card bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-sm overflow-hidden animate-fade">
+                <div class="px-4 sm:px-5 pt-3.5 pb-2 flex items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800/70">
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-400">
+                    <span>${formatTime(entry.createdAt)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium">${escapeHtml(modeLabel)}</span>
+                    ${(entry.storylines || []).map(sl => `<span class="px-2 py-0.5 rounded-md bg-stone-100/70 dark:bg-stone-800/70 text-stone-500">#${escapeHtml(sl)}</span>`).join('')}
+                  </div>
+                  <button type="button" data-action="delete" data-id="${entry.id}" title="Удалить" class="text-stone-400 hover:text-red-500 text-sm leading-none p-1">&times;</button>
+                </div>
+
+                <div class="px-4 sm:px-5 py-3.5">
+                  ${physioChips.length ? `<div class="mb-2 flex flex-wrap gap-1.5">${physioChips.map(c => `<span class="px-2 py-0.5 rounded-md text-[10px] bg-stone-100 dark:bg-stone-800 text-stone-500">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+                  <div class="text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap">${escapeHtml(entry.userText)}</div>
+                  ${(entry.media && entry.media.length) ? `
+                    <div class="mt-3 flex flex-wrap gap-2">
+                      ${entry.media.map(m => `
+                        <button type="button" data-open-media="${m.id}" data-open-type="${m.type}" class="relative w-24 h-24 rounded-xl overflow-hidden border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-950">
+                          <div data-media-load-id="${m.id}" data-media-type="${m.type}" class="w-full h-full flex items-center justify-center text-[10px] text-stone-400">...</div>
+                          ${m.sendToAi ? '<span class="absolute top-1 left-1 px-1 py-0.5 rounded bg-emerald-700/85 text-[9px] text-white">ИИ</span>' : ''}
+                        </button>`).join('')}
+                    </div>` : ''}
+                  ${psHtml}
+                  <div id="ps-form-${entry.id}" class="hidden mt-3 flex gap-1.5">
+                    <input id="ps-input-${entry.id}" type="text" placeholder="Дописать комментарий из будущего..." class="flex-1 px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-700 text-xs focus:outline-none" />
+                    <button type="button" data-action="save-ps" data-id="${entry.id}" class="app-accent-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900">ОК</button>
+                  </div>
+                </div>
+
+                ${entry.aiResponse ? `
+                  <div class="px-4 sm:px-5 py-3.5 bg-stone-50/80 dark:bg-stone-950/60 border-t border-stone-100 dark:border-stone-800/80">
+                    <div class="text-[11px] font-medium text-stone-400 mb-1.5">Обратная связь</div>
+                    <div class="text-sm leading-relaxed whitespace-pre-wrap text-stone-700 dark:text-stone-200">${escapeHtml(entry.aiResponse)}</div>
+                  </div>` : ''}
+
+                <div class="px-4 sm:px-5 py-2.5 border-t border-stone-100 dark:border-stone-800/70 flex flex-wrap items-center gap-2 text-[11px] font-medium text-stone-500">
+                  <button type="button" data-action="copy-bundle" data-id="${entry.id}" class="hover:text-stone-900 dark:hover:text-stone-100">В Gemini (0 ₪)</button>
+                  <span>•</span>
+                  <button type="button" data-action="paste-reply" data-id="${entry.id}" class="hover:text-stone-900 dark:hover:text-stone-100">${entry.aiResponse ? 'Изменить ответ' : 'Вставить ответ'}</button>
+                  <span>•</span>
+                  <button type="button" data-action="regen" data-id="${entry.id}" class="hover:text-stone-900 dark:hover:text-stone-100">Отклик API</button>
+                  <button type="button" data-action="toggle-ps" data-id="${entry.id}" class="ml-auto hover:text-stone-900 dark:hover:text-stone-100">+ P.S.</button>
+                </div>
+              </article>`;
+          }).join('')}
+        </div>`).join('');
+
+      hydrateVisibleMedia();
+    }
+
+    function renderArchivePanel() {
+      // Категории
+      $('archive-category-pills').innerHTML = Object.entries(ARCHIVE_CATEGORIES).map(([k, label]) => {
+        const on = state.archiveCategoryFilter === k;
+        return `<button type="button" data-acat="${k}" class="px-2.5 py-1 rounded-lg whitespace-nowrap ${on ? 'app-accent-btn bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 font-medium' : 'bg-stone-100 dark:bg-stone-800 text-stone-500'}">${label}</button>`;
+      }).join('');
+
+      // Карточки архива
+      const q = state.archiveSearchQuery.trim().toLowerCase();
+      const items = state.archive.items.filter(it => {
+        if (state.archiveCategoryFilter !== 'all' && it.category !== state.archiveCategoryFilter) return false;
+        if (q && !`${it.title} ${it.text} ${it.date}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      $('archive-items-list').innerHTML = items.length ? items.map(it => `
+        <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800 text-xs">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[10px] font-medium text-stone-400">${escapeHtml(ARCHIVE_CATEGORIES[it.category] || it.category)} • ${escapeHtml(it.date || '')}</span>
+            <button type="button" data-edit-aitem="${it.id}" class="text-[11px] text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">Править</button>
+          </div>
+          <div class="font-semibold mb-0.5">${escapeHtml(it.title)}</div>
+          <div class="text-stone-600 dark:text-stone-400 leading-relaxed whitespace-pre-wrap">${escapeHtml(it.text)}</div>
+        </div>`).join('')
+        : `<div class="p-6 text-center text-xs text-stone-400">Здесь хранится вечная «бумажная тетрадь» для памяти ИИ.</div>`;
+
+      // Гипотезы ИИ
+      $('hypotheses-list').innerHTML = state.archive.hypotheses.length ? state.archive.hypotheses.map(h => `
+        <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800 text-xs flex flex-col gap-2">
+          <div class="font-medium leading-relaxed">${escapeHtml(h.text)}</div>
+          ${h.evidence ? `<div class="text-[11px] text-stone-400">${escapeHtml(h.evidence)}</div>` : ''}
+          <div class="flex gap-2">
+            <button type="button" data-hyp-accept="${h.id}" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-medium">Да, это так</button>
+            <button type="button" data-hyp-reject="${h.id}" class="px-2.5 py-1 rounded-lg bg-stone-200 dark:bg-stone-800 text-[11px]">Мимо</button>
+          </div>
+        </div>`).join('')
+        : `<div class="p-5 text-center text-xs text-stone-400">Пока гипотез нет. Они появятся при пополнении архива.</div>`;
+
+      // Что помогало
+      $('helped-list').innerHTML = state.archive.helped.length ? state.archive.helped.map(h => `
+        <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800 text-xs flex items-start justify-between gap-2">
+          <div>
+            <div class="font-medium">${escapeHtml(h.action)}</div>
+            ${h.context ? `<div class="text-[11px] text-stone-400 mt-0.5">${escapeHtml(h.context)}</div>` : ''}
+          </div>
+          <button type="button" data-del-helped="${h.id}" class="text-stone-400 hover:text-red-500">&times;</button>
+        </div>`).join('')
+        : `<div class="p-5 text-center text-xs text-stone-400">Добавляй сюда то, что реально помогало снижать напряжение.</div>`;
+    }
+
+    function renderCustomTagsSettings() {
+      const box = $('custom-tags-list');
+      const tags = state.settings.customTags || [];
+      box.innerHTML = tags.length ? tags.map(t => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800">
+          <div><span class="font-semibold">[${escapeHtml(t.name)}]</span> <span class="text-stone-500">${escapeHtml(t.instruction)}</span></div>
+          <button type="button" data-del-ctag="${t.id}" class="text-stone-400 hover:text-red-500 px-1">&times;</button>
+        </div>`).join('')
+        : `<div class="text-[11px] text-stone-400">Своих тегов пока нет.</div>`;
+    }
+
+    function updateSecurityUI() {
+      const enc = state.security.encrypted;
+      $('sec-status-title').textContent = enc ? 'Шифрование AES-GCM активно' : 'Шифрование не включено';
+      $('sec-status-desc').textContent = enc ? 'Записи, архив, фото и видео зашифрованы твоим паролем.' : 'Включи пароль, чтобы шифровать записи, архив и медиа на этом устройстве и в бэкапах.';
+      $('sec-enable-form').classList.toggle('hidden', enc);
+      $('sec-active-controls').classList.toggle('hidden', !enc);
+      $('sec-autolock-checkbox').checked = !!state.settings.autoLock;
+      const showTip = !enc && !localStorage.getItem(STORAGE_TIP_DISMISSED);
+      $('security-tip-banner').classList.toggle('hidden', !showTip);
+    }
+
+    function updateAiProviderUI() {
+      const isApi = state.settings.aiProvider === 'api' && !!state.settings.apiKey;
+      $('header-mode-status').textContent = isApi ? `API (${state.settings.model})` : 'Мост Gemini (0 ₪)';
+      document.querySelectorAll('.provider-choice-btn').forEach(b => {
+        const on = b.dataset.provider === state.settings.aiProvider;
+        b.className = `provider-choice-btn p-3 rounded-xl border text-left transition-colors ${on ? 'border-stone-900 dark:border-stone-100 bg-stone-100 dark:bg-stone-800' : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900'}`;
+      });
+      const ils = (state.usage.estimatedUsd || 0) * ILS_PER_USD;
+      $('usage-ils-badge').textContent = `~${ils.toFixed(2)} ₪`;
+      $('usage-details-text').textContent = `${state.usage.requests || 0} запросов • ${((state.usage.inputTokens || 0) + (state.usage.outputTokens || 0)).toLocaleString('ru-RU')} токенов`;
+    }
+
+    function updateBackupReminderUI() {
+      const last = state.settings.lastBackupAt ? new Date(state.settings.lastBackupAt).getTime() : 0;
+      const needBackup = state.entries.length >= 3 && (Date.now() - last > 7 * 86400000);
+      $('backup-reminder-dot').classList.toggle('hidden', !needBackup);
+      $('export-backup-sub').textContent = state.settings.lastBackupAt
+        ? `Последняя копия: ${toDateKey(state.settings.lastBackupAt)}`
+        : 'Лёгкий JSON-файл за секунду';
+    }
+
+    function switchSettingsTab(tab) {
+      document.querySelectorAll('.settings-tab').forEach(b => {
+        const on = b.dataset.stab === tab;
+        b.className = `settings-tab pb-2.5 px-2.5 border-b-2 whitespace-nowrap ${on ? 'border-stone-900 dark:border-stone-100 text-stone-900 dark:text-stone-100' : 'border-transparent text-stone-500'}`;
+      });
+      document.querySelectorAll('.settings-panel').forEach(p => p.classList.toggle('hidden', p.id !== `stab-${tab}`));
+    }
+
+    function switchMobileTab(tab) {
+      state.activeMobileTab = tab;
+      $('panel-diary').classList.toggle('hidden', tab !== 'diary');
+      $('panel-diary').classList.add('lg:flex');
+      $('panel-archive').classList.toggle('hidden', tab !== 'archive');
+      $('panel-archive').classList.add('lg:flex');
+      $('mob-tab-diary').classList.toggle('text-stone-900', tab === 'diary');
+      $('mob-tab-diary').classList.toggle('dark:text-stone-100', tab === 'diary');
+      $('mob-tab-diary').classList.toggle('text-stone-400', tab !== 'diary');
+      $('mob-tab-archive').classList.toggle('text-stone-900', tab === 'archive');
+      $('mob-tab-archive').classList.toggle('dark:text-stone-100', tab === 'archive');
+      $('mob-tab-archive').classList.toggle('text-stone-400', tab !== 'archive');
+    }
+
+    function toggleFocusMode(forceVal = null) {
+      state.focusMode = forceVal !== null ? forceVal : !state.focusMode;
+      document.body.classList.toggle('focus-mode', state.focusMode);
+      $('focus-mode-bar').classList.toggle('hidden', !state.focusMode);
+      if (state.focusMode) $('entry-input').focus();
+    }
+
+    /**
+     * =========================================================================
+     * БЭКАП И ЭКСПОРТ
+     * =========================================================================
+     */
+    function buildMarkdownExport() {
+      let md = `# Личный дневник (${toDateKey()})\n\n## Архив памяти ИИ\n\n`;
+      for (const it of state.archive.items) {
+        md += `- **[${ARCHIVE_CATEGORIES[it.category] || it.category} | ${it.date || ''}] ${it.title}:** ${it.text}\n`;
+      }
+      md += `\n## Записи\n\n`;
+      for (const e of state.entries) {
+        md += `### ${toDateKey(e.createdAt)} ${formatTime(e.createdAt)}\n${e.userText}\n`;
+        if (e.postscripts?.length) {
+          for (const ps of e.postscripts) md += `\n> P.S. (${toDateKey(ps.createdAt)}): ${ps.text}\n`;
+        }
+        if (e.aiResponse) md += `\n**Обратная связь:**\n${e.aiResponse}\n`;
+        md += `\n---\n\n`;
+      }
+      return md;
+    }
+
+    async function runQuickBackup(preferShare = true, includeMedia = false) {
+      try {
+        if (includeMedia) showToast('Собираю полную копию с фото и видео...');
+        const payload = getSerializablePayload();
+        if (includeMedia && StorageAdapter.db) {
+          const allMedia = await StorageAdapter.getAllMedia();
+          const exportedMedia = [];
+          for (const rec of allMedia) {
+            const dec = await MediaManager.getDecryptedBytes(rec.id);
+            if (dec) exportedMedia.push({ id: rec.id, mime: dec.mime, dataB64: CryptoVault.bytesToBase64(dec.bytes) });
+          }
+          payload.mediaItems = exportedMedia;
+        }
+        let fileObj;
+        if (state.security.encrypted && state.security.cryptoKey) {
+          const enc = await CryptoVault.encryptObject(payload, state.security.cryptoKey);
+          fileObj = { format: 'diary_vault_v3', encrypted: true, hasMedia: includeMedia, salt: state.security.saltB64, ...enc };
+        } else {
+          fileObj = { format: 'diary_vault_v3', encrypted: false, hasMedia: includeMedia, payload };
+        }
+        const jsonStr = JSON.stringify(fileObj);
+        const filename = `diary_${includeMedia ? 'full_' : ''}backup_${toDateKey()}.json`;
+        let shared = false;
+        if (preferShare && !includeMedia && navigator.share && window.File) {
+          try {
+            const file = new File([jsonStr], filename, { type: 'application/json' });
+            if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: 'Резервная копия дневника' });
+              shared = true;
+            }
+          } catch (e) { if (e?.name === 'AbortError') return; }
+        }
+        if (!shared) downloadFile(jsonStr, filename, 'application/json;charset=utf-8');
+        state.settings.lastBackupAt = new Date().toISOString();
+        await saveState();
+        updateBackupReminderUI();
+        showToast(shared ? 'Бэкап отправлен.' : (includeMedia ? 'Полная копия скачана.' : 'Быстрая копия скачана.'));
+      } catch {
+        showToast('Не удалось создать резервную копию.', 'error');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * ГОЛОСОВОЙ ВВОД
+     * =========================================================================
+     */
+    function stopVoiceRecognition() {
+      if (state.recognition) {
+        try { state.recognition.stop(); } catch {}
+        state.recognition = null;
+        $('voice-btn').classList.remove('text-red-500');
+      }
+    }
+
+    function toggleVoiceRecognition() {
+      if (state.recognition) { stopVoiceRecognition(); return; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('На телефоне удобнее диктовать через микрофон клавиатуры.'); return; }
+      const rec = new SR();
+      rec.lang = 'ru-RU';
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = (e) => {
+        const chunk = Array.from(e.results).slice(e.resultIndex).map(r => r[0].transcript).join(' ');
+        const ta = $('entry-input');
+        ta.value = (ta.value ? ta.value + ' ' : '') + chunk.trim();
+        autoResizeTextarea();
+        saveDraftToStorage();
+      };
+      rec.onerror = () => stopVoiceRecognition();
+      rec.onend = () => stopVoiceRecognition();
+      state.recognition = rec;
+      $('voice-btn').classList.add('text-red-500');
+      rec.start();
+    }
+
+    /**
+     * =========================================================================
+     * БЛОКИРОВКА И ЗАПУСК
+     * =========================================================================
+     */
+    function showLockScreen() {
+      state.security.cryptoKey = null;
+      MediaManager.revokeAllUrls();
+      $('cat-bg-layer').innerHTML = '';
+      $('cover-screen').classList.add('hidden');
+      $('app-shell').classList.add('hidden');
+      $('lock-screen').classList.remove('hidden');
+      $('unlock-password-input').value = '';
+      $('unlock-error').classList.add('hidden');
+      setTimeout(() => $('unlock-password-input').focus(), 60);
+    }
+
+    async function unlockAppInterface() {
+      $('lock-screen').classList.add('hidden');
+      $('cover-screen').classList.add('hidden');
+      $('app-shell').classList.remove('hidden');
+      state.security.lastActivityAt = Date.now();
+      await loadDraftFromStorage();
+      applyAppearance(true);
+      updateSecurityUI();
+      updateAiProviderUI();
+      updateBackupReminderUI();
+      renderAll();
+    }
+
+    function openSettingsModal(tab = 'appearance') {
+      $('settings-apikey-input').value = state.settings.apiKey || '';
+      $('settings-model-select').value = state.settings.model || 'hybrid';
+      $('settings-prompt-input').value = state.settings.basePrompt || DEFAULT_BASE_PROMPT;
+      renderCustomTagsSettings();
+      applyAppearance(false);
+      updateSecurityUI();
+      updateAiProviderUI();
+      updateBackupReminderUI();
+      switchSettingsTab(tab);
+      $('settings-modal').classList.remove('hidden');
+    }
+
+    function openReviewModal() {
+      $('review-result-box').classList.add('hidden');
+      updateReviewPeriodUI();
+      $('review-modal').classList.remove('hidden');
+    }
+
+    function updateReviewPeriodUI() {
+      const days = state.reviewSelectedDays;
+      document.querySelectorAll('.review-days-btn').forEach(b => {
+        const on = Number(b.dataset.rdays) === days;
+        b.className = `review-days-btn py-2 rounded-xl border font-medium ${on ? 'app-accent-btn bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 border-stone-900' : 'border-stone-200 dark:border-stone-700'}`;
+      });
+      const cutoff = Date.now() - days * 86400000;
+      const cnt = state.entries.filter(e => new Date(e.createdAt).getTime() >= cutoff).length;
+      $('review-period-info').textContent = `За последние ${days} дней найдено записей: ${cnt}.`;
+    }
+
+    /**
+     * =========================================================================
+     * ОБРАБОТЧИКИ СОБЫТИЙ
+     * =========================================================================
+     */
+    function bindEvents() {
+      // Отслеживание активности для автоблокировки
+      ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { state.security.lastActivityAt = Date.now(); }, { passive: true }));
+      setInterval(() => {
+        if (state.security.encrypted && state.security.cryptoKey && state.settings.autoLock && Date.now() - state.security.lastActivityAt > 15 * 60000) {
+          showLockScreen();
+        }
+      }, 30000);
+
+      // Разблокировка
+      $('unlock-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pass = $('unlock-password-input').value;
+        try {
+          const key = await CryptoVault.deriveKey(pass, CryptoVault.base64ToBytes(state.security.saltB64));
+          const enc = await StorageAdapter.get(STORAGE_VAULT_KEY);
+          const dec = await CryptoVault.decryptObject(enc, key);
+          state.security.cryptoKey = key;
+          applyLoadedPayload(dec);
+          await unlockAppInterface();
+        } catch {
+          $('unlock-error').classList.remove('hidden');
+        }
+      });
+
+      // Шапка
+      $('theme-toggle-btn').addEventListener('click', async () => {
+        const dark = !document.documentElement.classList.contains('dark');
+        state.settings.appearance.themePreset = dark ? 'dark' : 'light';
+        state.settings.appearance.customColors = null;
+        applyAppearance(true);
+        await saveState();
+      });
+      $('lock-now-btn').addEventListener('click', () => {
+        if (state.security.encrypted) showLockScreen();
+        else { $('app-shell').classList.add('hidden'); $('cover-screen').classList.remove('hidden'); }
+      });
+      $('cover-screen').addEventListener('click', () => { $('cover-screen').classList.add('hidden'); $('app-shell').classList.remove('hidden'); });
+      $('quick-backup-header-btn').addEventListener('click', () => runQuickBackup(true, false));
+      $('open-settings-btn').addEventListener('click', () => openSettingsModal('appearance'));
+      $('tip-open-security-btn').addEventListener('click', () => openSettingsModal('security'));
+      $('tip-dismiss-btn').addEventListener('click', () => { try { localStorage.setItem(STORAGE_TIP_DISMISSED, '1'); } catch {} $('security-tip-banner').classList.add('hidden'); });
+
+      // Мобильные вкладки
+      $('mob-tab-diary').addEventListener('click', () => switchMobileTab('diary'));
+      $('mob-tab-archive').addEventListener('click', () => switchMobileTab('archive'));
+
+      // Поле записи и черновик
+      let draftTimer = null;
+      $('entry-input').addEventListener('input', () => {
+        autoResizeTextarea();
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(saveDraftToStorage, 450);
+      });
+      $('voice-btn').addEventListener('click', toggleVoiceRecognition);
+      $('toggle-focus-btn').addEventListener('click', () => toggleFocusMode());
+      $('exit-focus-mode-btn').addEventListener('click', () => toggleFocusMode(false));
+
+      $('mode-pills-container').addEventListener('click', (e) => {
+        const m = e.target.closest('[data-select-mode]')?.dataset.selectMode;
+        if (m) { state.selectedMode = m; renderModePills(); }
+      });
+
+      // Физиология
+      $('toggle-physio-btn').addEventListener('click', () => $('physio-panel').classList.toggle('hidden'));
+      $('physio-sleep-select').addEventListener('change', updatePhysioButtonsUI);
+      $('physio-energy-btns').addEventListener('click', (e) => {
+        const val = Number(e.target.closest('[data-energy]')?.dataset.energy);
+        if (!val) return;
+        state.draftPhysio.energy = state.draftPhysio.energy === val ? null : val;
+        updatePhysioButtonsUI();
+      });
+
+      // Сюжетные линии
+      $('toggle-storylines-btn').addEventListener('click', () => $('storylines-panel').classList.toggle('hidden'));
+      $('draft-storylines-list').addEventListener('click', (e) => {
+        const sl = e.target.closest('[data-toggle-draft-sl]')?.dataset.toggleDraftSl;
+        if (!sl) return;
+        state.draftStorylines = state.draftStorylines.includes(sl) ? state.draftStorylines.filter(x => x !== sl) : [...state.draftStorylines, sl];
+        renderDraftStorylines();
+      });
+      $('add-storyline-btn').addEventListener('click', async () => {
+        const name = $('new-storyline-input').value.trim();
+        if (!name) return;
+        if (!state.storylines.includes(name)) state.storylines.push(name);
+        if (!state.draftStorylines.includes(name)) state.draftStorylines.push(name);
+        $('new-storyline-input').value = '';
+        await saveState();
+        renderDraftStorylines();
+        renderStorylineFilterBar();
+      });
+
+      // Фото и короткие видео
+      $('media-file-input').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        for (const f of files) {
+          if (f.type.startsWith('image/')) {
+            try {
+              const comp = await MediaManager.compressImageFile(f);
+              const previewUrl = URL.createObjectURL(new Blob([comp.bytes], { type: comp.mime }));
+              state.draftMedia.push({ tempId: generateId('dm'), type: 'image', mime: comp.mime, name: f.name, bytes: comp.bytes, previewUrl, sendToAi: false });
+            } catch { showToast('Не удалось обработать фото.', 'error'); }
+          } else if (f.type.startsWith('video/')) {
+            if (f.size > MAX_VIDEO_BYTES) { showToast('Видео больше 25 МБ — лучше до 1–2 минут.', 'error'); continue; }
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            const previewUrl = URL.createObjectURL(new Blob([bytes], { type: f.type }));
+            state.draftMedia.push({ tempId: generateId('dm'), type: 'video', mime: f.type, name: f.name, bytes, previewUrl, sendToAi: false });
+          }
+        }
+        renderDraftMediaPreview();
+      });
+      $('draft-media-preview').addEventListener('click', (e) => {
+        const rem = e.target.closest('[data-remove-draft-media]')?.dataset.removeDraftMedia;
+        const tog = e.target.closest('[data-toggle-ai-media]')?.dataset.toggleAiMedia;
+        if (rem) {
+          const item = state.draftMedia.find(x => x.tempId === rem);
+          if (item) { try { URL.revokeObjectURL(item.previewUrl); } catch {} }
+          state.draftMedia = state.draftMedia.filter(x => x.tempId !== rem);
+          renderDraftMediaPreview();
+        } else if (tog) {
+          const item = state.draftMedia.find(x => x.tempId === tog);
+          if (item) { item.sendToAi = !item.sendToAi; renderDraftMediaPreview(); }
+        }
+      });
+
+      // Кнопки отправки записи
+      $('save-local-btn').addEventListener('click', () => handleCreateEntry('local'));
+      $('bridge-entry-btn').addEventListener('click', () => handleCreateEntry('bridge'));
+      $('submit-entry-btn').addEventListener('click', () => handleCreateEntry('api'));
+
+      // Поиск, календарь, фильтр линий
+      $('entries-search-input').addEventListener('input', (e) => { state.searchQuery = e.target.value; renderEntries(); });
+      $('calendar-toggle-btn').addEventListener('click', () => $('calendar-dropdown').classList.toggle('hidden'));
+      $('cal-prev-btn').addEventListener('click', () => { state.calendarViewDate = new Date(state.calendarViewDate.getFullYear(), state.calendarViewDate.getMonth() - 1, 1); renderCalendar(); });
+      $('cal-next-btn').addEventListener('click', () => { state.calendarViewDate = new Date(state.calendarViewDate.getFullYear(), state.calendarViewDate.getMonth() + 1, 1); renderCalendar(); });
+      $('cal-clear-btn').addEventListener('click', () => { state.selectedDateFilter = null; renderCalendar(); renderEntries(); });
+      $('cal-days-grid').addEventListener('click', (e) => {
+        const dt = e.target.closest('[data-cal-date]')?.dataset.calDate;
+        if (!dt) return;
+        state.selectedDateFilter = state.selectedDateFilter === dt ? null : dt;
+        renderCalendar();
+        renderEntries();
+      });
+      $('storylines-filter-bar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-filter-sl]');
+        if (!btn) return;
+        state.selectedStorylineFilter = btn.dataset.filterSl || null;
+        renderStorylineFilterBar();
+        renderEntries();
+      });
+
+      // Действия в ленте записей
+      $('entries-container').addEventListener('click', async (e) => {
+        const mediaBtn = e.target.closest('[data-open-media]');
+        if (mediaBtn) {
+          const url = await MediaManager.getObjectUrl(mediaBtn.dataset.openMedia);
+          if (!url) { showToast('Файл не найден.', 'error'); return; }
+          $('lightbox-content').innerHTML = mediaBtn.dataset.openType === 'video'
+            ? `<video src="${url}" controls autoplay playsinline class="max-w-full max-h-[85vh] rounded-2xl"></video>`
+            : `<img src="${url}" alt="" class="max-w-full max-h-[85vh] rounded-2xl object-contain" />`;
+          $('media-lightbox').classList.remove('hidden');
+          return;
+        }
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const { action, id, psid } = btn.dataset;
+        const entry = state.entries.find(x => x.id === id);
+        if (!entry) return;
+
+        if (action === 'copy-bundle') {
+          const ok = copyTextToClipboard(buildOfflineChatBundle(entry));
+          showToast(ok ? 'Скопировано с памятью для Gemini!' : 'Не удалось скопировать.', ok ? 'neutral' : 'error');
+        } else if (action === 'paste-reply') {
+          state.pastingReplyEntryId = id;
+          $('paste-reply-textarea').value = entry.aiResponse || '';
+          $('paste-reply-modal').classList.remove('hidden');
+        } else if (action === 'regen') {
+          await runApiReflectionForEntry(id, entry.mode === 'saved_only' ? 'balance' : entry.mode);
+        } else if (action === 'delete') {
+          openConfirmModal('Удалить запись?', 'Запись и прикреплённые медиа исчезнут из ленты. Архив памяти останется нетронутым.', async () => {
+            for (const m of (entry.media || [])) await StorageAdapter.deleteMedia(m.id);
+            state.entries = state.entries.filter(x => x.id !== id);
+            await saveState();
+            renderAll();
+          });
+        } else if (action === 'toggle-ps') {
+          const f = $(`ps-form-${id}`);
+          f.classList.toggle('hidden');
+          if (!f.classList.contains('hidden')) $(`ps-input-${id}`).focus();
+        } else if (action === 'save-ps') {
+          const txt = $(`ps-input-${id}`).value.trim();
+          if (!txt) return;
+          entry.postscripts = entry.postscripts || [];
+          entry.postscripts.push({ id: generateId('ps'), createdAt: new Date().toISOString(), text: txt });
+          await saveState();
+          renderEntries();
+        } else if (action === 'delete-ps') {
+          entry.postscripts = (entry.postscripts || []).filter(p => p.id !== psid);
+          await saveState();
+          renderEntries();
+        }
+      });
+
+      // Lightbox
+      $('close-lightbox-btn').addEventListener('click', () => { $('media-lightbox').classList.add('hidden'); $('lightbox-content').innerHTML = ''; });
+      $('media-lightbox').addEventListener('click', (e) => { if (e.target === $('media-lightbox')) { $('media-lightbox').classList.add('hidden'); $('lightbox-content').innerHTML = ''; } });
+
+      // Вставка ответа из Gemini
+      $('cancel-paste-reply-btn').addEventListener('click', () => $('paste-reply-modal').classList.add('hidden'));
+      $('save-paste-reply-btn').addEventListener('click', async () => {
+        const entry = state.entries.find(e => e.id === state.pastingReplyEntryId);
+        if (entry) {
+          entry.aiResponse = $('paste-reply-textarea').value.trim();
+          await saveState();
+          renderEntries();
+        }
+        $('paste-reply-modal').classList.add('hidden');
+      });
+
+      // Панель памяти: подвкладки
+      document.querySelectorAll('.archive-subtab').forEach(b => b.addEventListener('click', () => {
+        state.activeArchiveTab = b.dataset.atab;
+        document.querySelectorAll('.archive-subtab').forEach(x => {
+          const on = x.dataset.atab === state.activeArchiveTab;
+          x.className = `archive-subtab py-1.5 rounded-lg ${on ? 'bg-white dark:bg-stone-800 shadow-sm text-stone-900 dark:text-stone-100' : 'text-stone-500'}`;
+        });
+        ['archive', 'hypotheses', 'helped'].forEach(t => $(`atab-${t}`).classList.toggle('hidden', t !== state.activeArchiveTab));
+      }));
+
+      $('archive-search-input').addEventListener('input', (e) => { state.archiveSearchQuery = e.target.value; renderArchivePanel(); });
+      $('archive-category-pills').addEventListener('click', (e) => {
+        const cat = e.target.closest('[data-acat]')?.dataset.acat;
+        if (cat) { state.archiveCategoryFilter = cat; renderArchivePanel(); }
+      });
+
+      // Пополнение архива (API или Мост)
+      $('sync-archive-btn').addEventListener('click', () => triggerArchiveUpdate());
+      $('cancel-bridge-archive-btn').addEventListener('click', () => $('bridge-archive-modal').classList.add('hidden'));
+      $('copy-archive-bridge-prompt-btn').addEventListener('click', () => {
+        const ok = copyTextToClipboard(state.pendingBridgeArchivePrompt);
+        showToast(ok ? 'Запрос скопирован! Отправь в Gemini и вставь JSON ниже.' : 'Не удалось скопировать.', ok ? 'neutral' : 'error');
+      });
+      $('parse-bridge-archive-btn').addEventListener('click', () => {
+        try {
+          const prop = extractJsonFromText($('bridge-archive-json-input').value);
+          $('bridge-archive-modal').classList.add('hidden');
+          openArchiveReviewModal(prop, state.pendingArchiveProposal?.unsyncedIds || []);
+        } catch {
+          showToast('Не удалось распознать JSON в ответе. Скопируй блок целиком.', 'error');
+        }
+      });
+
+      // Проверка правок «Бумажной тетради»
+      $('cancel-archive-review-btn').addEventListener('click', () => { $('archive-review-modal').classList.add('hidden'); state.pendingArchiveProposal = null; });
+      $('apply-archive-review-btn').addEventListener('click', async () => {
+        const prop = state.pendingArchiveProposal;
+        if (!prop) return;
+        createArchiveSnapshot('Перед пополнением архива');
+        document.querySelectorAll('[data-rev-add]:checked').forEach(cb => {
+          const a = prop.additions[Number(cb.dataset.revAdd)];
+          if (a) state.archive.items.unshift({ id: generateId('arc'), category: ARCHIVE_CATEGORIES[a.category] ? a.category : 'chronicle', date: a.date || toDateKey(), title: a.title || 'Запись', text: a.text || '', createdAt: new Date().toISOString() });
+        });
+        document.querySelectorAll('[data-rev-mod]:checked').forEach(cb => {
+          const m = prop.modifications[Number(cb.dataset.revMod)];
+          const target = m && state.archive.items.find(x => x.id === m.targetId);
+          if (target) target.text = m.newText;
+        });
+        document.querySelectorAll('[data-rev-hyp]:checked').forEach(cb => {
+          const h = prop.hypotheses[Number(cb.dataset.revHyp)];
+          if (h?.text) state.archive.hypotheses.unshift({ id: generateId('hyp'), text: h.text, evidence: h.evidence || '', createdAt: new Date().toISOString() });
+        });
+        document.querySelectorAll('[data-rev-help]:checked').forEach(cb => {
+          const h = prop.helped[Number(cb.dataset.revHelp)];
+          if (h?.action) state.archive.helped.unshift({ id: generateId('hlp'), action: h.action, context: h.context || '', createdAt: new Date().toISOString() });
+        });
+        for (const id of (prop.unsyncedIds || [])) {
+          const en = state.entries.find(e => e.id === id);
+          if (en) en.syncedToNotebook = true;
+        }
+        state.archive.updatedAt = new Date().toISOString();
+        state.pendingArchiveProposal = null;
+        $('archive-review-modal').classList.add('hidden');
+        await saveState();
+        renderAll();
+        showToast('Архив обновлён. Снимок для отката сохранён.');
+      });
+
+      // Ручное редактирование и добавление в архив
+      $('add-archive-item-btn').addEventListener('click', () => {
+        state.editingArchiveItemId = null;
+        $('archive-item-modal-title').textContent = 'Новая запись в архив';
+        $('ai-cat-select').value = 'chronicle';
+        $('ai-date-input').value = toDateKey();
+        $('ai-title-input').value = '';
+        $('ai-text-input').value = '';
+        $('delete-archive-item-btn').classList.add('hidden');
+        $('archive-item-modal').classList.remove('hidden');
+      });
+      $('archive-items-list').addEventListener('click', (e) => {
+        const id = e.target.closest('[data-edit-aitem]')?.dataset.editAitem;
+        const item = id && state.archive.items.find(x => x.id === id);
+        if (!item) return;
+        state.editingArchiveItemId = id;
+        $('archive-item-modal-title').textContent = 'Редактировать запись архива';
+        $('ai-cat-select').value = item.category;
+        $('ai-date-input').value = item.date || toDateKey();
+        $('ai-title-input').value = item.title;
+        $('ai-text-input').value = item.text;
+        $('delete-archive-item-btn').classList.remove('hidden');
+        $('archive-item-modal').classList.remove('hidden');
+      });
+      $('cancel-archive-item-btn').addEventListener('click', () => $('archive-item-modal').classList.add('hidden'));
+      $('save-archive-item-btn').addEventListener('click', async () => {
+        const title = $('ai-title-input').value.trim();
+        const text = $('ai-text-input').value.trim();
+        if (!title || !text) { showToast('Заполни заголовок и текст.', 'error'); return; }
+        createArchiveSnapshot('Ручная правка архива');
+        if (state.editingArchiveItemId) {
+          const it = state.archive.items.find(x => x.id === state.editingArchiveItemId);
+          if (it) { it.category = $('ai-cat-select').value; it.date = $('ai-date-input').value; it.title = title; it.text = text; }
+        } else {
+          state.archive.items.unshift({ id: generateId('arc'), category: $('ai-cat-select').value, date: $('ai-date-input').value || toDateKey(), title, text, createdAt: new Date().toISOString() });
+        }
+        $('archive-item-modal').classList.add('hidden');
+        await saveState();
+        renderAll();
+      });
+      $('delete-archive-item-btn').addEventListener('click', () => {
+        const id = state.editingArchiveItemId;
+        openConfirmModal('Удалить карточку архива?', 'Перед удалением сохранится снимок для отката.', async () => {
+          createArchiveSnapshot('Перед удалением карточки');
+          state.archive.items = state.archive.items.filter(x => x.id !== id);
+          $('archive-item-modal').classList.add('hidden');
+          await saveState();
+          renderAll();
+        });
+      });
+
+      // Гипотезы ИИ и «Что помогало»
+      $('hypotheses-list').addEventListener('click', async (e) => {
+        const acc = e.target.closest('[data-hyp-accept]')?.dataset.hypAccept;
+        const rej = e.target.closest('[data-hyp-reject]')?.dataset.hypReject;
+        if (acc) {
+          const h = state.archive.hypotheses.find(x => x.id === acc);
+          if (h) {
+            createArchiveSnapshot('Подтверждение гипотезы');
+            state.archive.items.unshift({ id: generateId('arc'), category: 'patterns', date: toDateKey(), title: 'Подтверждённый паттерн', text: h.text + (h.evidence ? ` (${h.evidence})` : ''), createdAt: new Date().toISOString() });
+            state.archive.hypotheses = state.archive.hypotheses.filter(x => x.id !== acc);
+            await saveState();
+            renderAll();
+            showToast('Перенесено в подтверждённые Паттерны.');
+          }
+        } else if (rej) {
+          state.archive.hypotheses = state.archive.hypotheses.filter(x => x.id !== rej);
+          await saveState();
+          renderAll();
+        }
+      });
+      $('add-hypothesis-btn').addEventListener('click', async () => {
+        const txt = $('new-hypothesis-input').value.trim();
+        if (!txt) return;
+        state.archive.hypotheses.unshift({ id: generateId('hyp'), text: txt, evidence: 'Личное наблюдение', createdAt: new Date().toISOString() });
+        $('new-hypothesis-input').value = '';
+        await saveState();
+        renderAll();
+      });
+      $('add-helped-btn').addEventListener('click', async () => {
+        const act = $('new-helped-action').value.trim();
+        if (!act) return;
+        state.archive.helped.unshift({ id: generateId('hlp'), action: act, context: $('new-helped-context').value.trim(), createdAt: new Date().toISOString() });
+        $('new-helped-action').value = '';
+        $('new-helped-context').value = '';
+        await saveState();
+        renderArchivePanel();
+      });
+      $('helped-list').addEventListener('click', async (e) => {
+        const id = e.target.closest('[data-del-helped]')?.dataset.delHelped;
+        if (!id) return;
+        state.archive.helped = state.archive.helped.filter(x => x.id !== id);
+        await saveState();
+        renderArchivePanel();
+      });
+
+      // Импорт прошлого чата
+      $('open-import-chat-btn').addEventListener('click', () => { $('import-chat-textarea').value = ''; $('import-chat-modal').classList.remove('hidden'); });
+      $('cancel-import-chat-btn').addEventListener('click', () => $('import-chat-modal').classList.add('hidden'));
+      $('import-chat-direct-btn').addEventListener('click', async () => {
+        const txt = $('import-chat-textarea').value.trim();
+        if (!txt) return;
+        createArchiveSnapshot('Импорт прошлого чата');
+        state.archive.items.unshift({ id: generateId('arc'), category: 'chronicle', date: toDateKey(), title: 'Сводка из прошлого чата', text: txt, createdAt: new Date().toISOString() });
+        $('import-chat-modal').classList.add('hidden');
+        await saveState();
+        renderAll();
+        showToast('Сводка сохранена в архив.');
+      });
+      $('import-chat-ai-btn').addEventListener('click', async () => {
+        const txt = $('import-chat-textarea').value.trim();
+        if (!txt) return;
+        $('import-chat-modal').classList.add('hidden');
+        await triggerArchiveUpdate(txt, true);
+      });
+
+      // Снимки и откат
+      $('open-snapshots-btn').addEventListener('click', () => {
+        const snaps = state.archive.snapshots || [];
+        $('snapshots-list').innerHTML = snaps.length ? snaps.map(s => `
+          <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-center justify-between gap-2">
+            <div><div class="font-medium">${escapeHtml(s.label)}</div><div class="text-[11px] text-stone-400">${toDateKey(s.createdAt)} ${formatTime(s.createdAt)} • ${s.items.length} карт.</div></div>
+            <button type="button" data-restore-snap="${s.id}" class="px-2.5 py-1 rounded-lg bg-stone-200 dark:bg-stone-800 font-medium">Откатить</button>
+          </div>`).join('') : '<div class="text-center text-stone-400 py-4">Снимков пока нет.</div>';
+        $('snapshots-modal').classList.remove('hidden');
+      });
+      $('close-snapshots-btn').addEventListener('click', () => $('snapshots-modal').classList.add('hidden'));
+      $('snapshots-list').addEventListener('click', async (e) => {
+        const id = e.target.closest('[data-restore-snap]')?.dataset.restoreSnap;
+        const snap = id && state.archive.snapshots.find(s => s.id === id);
+        if (!snap) return;
+        state.archive.items = JSON.parse(JSON.stringify(snap.items));
+        $('snapshots-modal').classList.add('hidden');
+        await saveState();
+        renderAll();
+        showToast('Архив восстановлен из снимка.');
+      });
+
+      // Спросить у дневника
+      $('open-ask-btn').addEventListener('click', () => { $('ask-result-box').classList.add('hidden'); $('ask-modal').classList.remove('hidden'); });
+      $('close-ask-btn').addEventListener('click', () => $('ask-modal').classList.add('hidden'));
+      document.querySelectorAll('[data-quick-ask]').forEach(b => b.addEventListener('click', () => { $('ask-question-input').value = b.dataset.quickAsk; }));
+      const buildAskPrompt = (q) => `${state.settings.basePrompt}\n\nЗадача: ответь на вопрос по истории дневника со ссылками на конкретные даты. Никаких вопросов в конце.\n\nАрхив:\n${buildArchiveContextForAI(false, q)}\n\nПоследние записи:\n${buildRecentEntriesContext(null, 25)}\n\nВОПРОС: ${q}`;
+      $('ask-bridge-btn').addEventListener('click', () => {
+        const q = $('ask-question-input').value.trim();
+        if (!q) { showToast('Введи вопрос.'); return; }
+        const ok = copyTextToClipboard(buildAskPrompt(q));
+        showToast(ok ? 'Запрос с памятью скопирован! Вставь в чат Gemini.' : 'Не удалось скопировать.', ok ? 'neutral' : 'error');
+      });
+      $('ask-api-btn').addEventListener('click', async () => {
+        const q = $('ask-question-input').value.trim();
+        if (!q) return;
+        const box = $('ask-result-box');
+        box.textContent = 'Ищу связи по дневнику...';
+        box.classList.remove('hidden');
+        try {
+          const ans = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: buildAskPrompt(q) }] }] }, 'deep');
+          box.textContent = ans;
+          await saveState();
+          updateAiProviderUI();
+        } catch (err) {
+          box.textContent = `Ошибка: ${err.message === 'NO_API_KEY' ? 'API-ключ не задан — используй кнопку «Скопировать для Gemini (0 ₪)».' : err.message}`;
+        }
+      });
+
+      // Обзор за период
+      $('open-review-btn').addEventListener('click', openReviewModal);
+      $('close-review-btn').addEventListener('click', () => $('review-modal').classList.add('hidden'));
+      document.querySelectorAll('.review-days-btn').forEach(b => b.addEventListener('click', () => { state.reviewSelectedDays = Number(b.dataset.rdays); updateReviewPeriodUI(); }));
+      const buildReviewPrompt = () => {
+        const cutoff = Date.now() - state.reviewSelectedDays * 86400000;
+        const list = state.entries.filter(e => new Date(e.createdAt).getTime() >= cutoff).reverse();
+        const txt = list.map(e => `[${toDateKey(e.createdAt)}]${formatPhysioForPrompt(e.physio)} ${e.userText}`).join('\n---\n');
+        return `${state.settings.basePrompt}\n\nСделай спокойный, честный обзор динамики за последние ${state.reviewSelectedDays} дней: главные сдвиги, повторяющиеся триггеры, связь состояния с физиологией. Без вопросов в конце.\n\nАрхив:\n${buildArchiveContextForAI(false)}\n\nЗаписи за период:\n${txt || '(записей за этот период нет)'}`;
+      };
+      $('review-bridge-btn').addEventListener('click', () => {
+        const ok = copyTextToClipboard(buildReviewPrompt());
+        showToast(ok ? 'Запрос для обзора скопирован! Вставь в чат Gemini.' : 'Не удалось скопировать.', ok ? 'neutral' : 'error');
+      });
+      $('review-api-btn').addEventListener('click', async () => {
+        const box = $('review-result-box');
+        box.textContent = 'Собираю обзор...';
+        box.classList.remove('hidden');
+        try {
+          const ans = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: buildReviewPrompt() }] }] }, 'deep');
+          box.textContent = ans;
+          await saveState();
+          updateAiProviderUI();
+        } catch (err) {
+          box.textContent = `Ошибка: ${err.message === 'NO_API_KEY' ? 'API-ключ не задан — используй кнопку «Скопировать для Gemini (0 ₪)».' : err.message}`;
+        }
+      });
+
+      // Настройки: вкладки и закрытие
+      $('close-settings-btn').addEventListener('click', () => $('settings-modal').classList.add('hidden'));
+      document.querySelectorAll('.settings-tab').forEach(b => b.addEventListener('click', () => switchSettingsTab(b.dataset.stab)));
+
+      // Настройки: внешний вид и котики
+      document.querySelectorAll('.theme-preset-btn').forEach(b => b.addEventListener('click', async () => {
+        state.settings.appearance.themePreset = b.dataset.themePreset;
+        state.settings.appearance.customColors = null;
+        applyAppearance(true);
+        await saveState();
+      }));
+      const onColorPick = async () => {
+        state.settings.appearance.customColors = {
+          bg: $('color-bg-input').value, card: $('color-card-input').value,
+          text: $('color-text-input').value, accent: $('color-accent-input').value
+        };
+        applyAppearance(true);
+        await saveState();
+      };
+      ['color-bg-input', 'color-card-input', 'color-text-input', 'color-accent-input'].forEach(id => $(id).addEventListener('input', onColorPick));
+      document.querySelectorAll('[data-accent-preset]').forEach(b => b.addEventListener('click', async () => {
+        const base = state.settings.appearance.customColors || THEME_PRESETS[state.settings.appearance.themePreset] || THEME_PRESETS.light;
+        state.settings.appearance.customColors = { bg: base.bg, card: base.card, text: base.text, accent: b.dataset.accentPreset };
+        applyAppearance(true);
+        await saveState();
+      }));
+      $('reset-palette-btn').addEventListener('click', async () => { state.settings.appearance.customColors = null; applyAppearance(true); await saveState(); });
+      document.querySelectorAll('.font-choice-btn').forEach(b => b.addEventListener('click', async () => { state.settings.appearance.font = b.dataset.fontChoice; applyAppearance(true); await saveState(); }));
+      document.querySelectorAll('.size-choice-btn').forEach(b => b.addEventListener('click', async () => { state.settings.appearance.fontScale = Number(b.dataset.sizeChoice); applyAppearance(true); await saveState(); }));
+      $('cat-enabled-checkbox').addEventListener('change', async (e) => { state.settings.appearance.catEnabled = e.target.checked; applyAppearance(true); await saveState(); });
+      $('bg-image-input').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0]; e.target.value = '';
+        if (!f) return;
+        try {
+          const comp = await MediaManager.compressImageFile(f, 1400, 0.9);
+          await MediaManager.saveMediaBytes(CUSTOM_BG_MEDIA_ID, comp.bytes, comp.mime);
+          state.settings.appearance.hasCustomBg = true;
+          state.settings.appearance.catEnabled = true;
+          applyAppearance(true);
+          await saveState();
+          showToast('Котик установлен на фон!');
+        } catch { showToast('Не удалось загрузить картинку.', 'error'); }
+      });
+      $('clear-custom-bg-btn').addEventListener('click', async () => {
+        await StorageAdapter.deleteMedia(CUSTOM_BG_MEDIA_ID);
+        if (MediaManager.urlCache.has(CUSTOM_BG_MEDIA_ID)) { URL.revokeObjectURL(MediaManager.urlCache.get(CUSTOM_BG_MEDIA_ID)); MediaManager.urlCache.delete(CUSTOM_BG_MEDIA_ID); }
+        state.settings.appearance.hasCustomBg = false;
+        applyAppearance(true);
+        await saveState();
+        showToast('Возвращён встроенный котик тушью.');
+      });
+      $('bg-blend-select').addEventListener('change', async (e) => { state.settings.appearance.bgBlend = e.target.value; applyAppearance(true); await saveState(); });
+      $('bg-pos-select').addEventListener('change', async (e) => { state.settings.appearance.bgPos = e.target.value; applyAppearance(true); await saveState(); });
+      $('bg-opacity-slider').addEventListener('input', async (e) => { state.settings.appearance.bgOpacity = Number(e.target.value); applyAppearance(true); await saveState(); });
+      $('bg-scale-slider').addEventListener('input', async (e) => { state.settings.appearance.bgScale = Number(e.target.value); applyAppearance(true); await saveState(); });
+      $('bg-blur-slider').addEventListener('input', async (e) => { state.settings.appearance.bgBlur = Number(e.target.value); applyAppearance(true); await saveState(); });
+
+      // Настройки: защита
+      $('sec-enable-btn').addEventListener('click', async () => {
+        if (!CryptoVault.isSupported()) { showToast('Шифрование доступно только по https:// (на GitHub Pages всё заработает).', 'error'); return; }
+        const p1 = $('sec-new-pass').value, p2 = $('sec-confirm-pass').value;
+        if (p1.length < 4) { showToast('Пароль не короче 4 символов.', 'error'); return; }
+        if (p1 !== p2) { showToast('Пароли не совпадают.', 'error'); return; }
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const key = await CryptoVault.deriveKey(p1, salt);
+        await MediaManager.reEncryptAllMedia(true, null, key);
+        state.security.saltB64 = CryptoVault.bytesToBase64(salt);
+        state.security.cryptoKey = key;
+        state.security.encrypted = true;
+        $('sec-new-pass').value = ''; $('sec-confirm-pass').value = '';
+        await saveState();
+        await saveDraftToStorage();
+        updateSecurityUI();
+        showToast('Пароль и шифрование включены.');
+      });
+      $('sec-autolock-checkbox').addEventListener('change', async (e) => { state.settings.autoLock = e.target.checked; await saveState(); });
+      $('sec-disable-btn').addEventListener('click', () => {
+        openConfirmModal('Отключить шифрование?', 'Данные и медиа останутся на устройстве в обычном виде.', async () => {
+          await MediaManager.reEncryptAllMedia(false, state.security.cryptoKey, null);
+          state.security = { encrypted: false, saltB64: null, cryptoKey: null, lastActivityAt: Date.now() };
+          await saveState();
+          await saveDraftToStorage();
+          updateSecurityUI();
+          showToast('Пароль отключён.');
+        });
+      });
+
+      // Настройки: ИИ и Мост
+      document.querySelectorAll('.provider-choice-btn').forEach(b => b.addEventListener('click', async () => {
+        state.settings.aiProvider = b.dataset.provider;
+        updateAiProviderUI();
+        await saveState();
+      }));
+      $('save-ai-settings-btn').addEventListener('click', async () => {
+        state.settings.apiKey = $('settings-apikey-input').value.trim();
+        state.settings.model = $('settings-model-select').value;
+        if (state.settings.apiKey && state.settings.aiProvider === 'bridge') state.settings.aiProvider = 'api';
+        await saveState();
+        updateAiProviderUI();
+        showToast('Настройки ИИ сохранены.');
+      });
+
+      // Настройки: правила и теги
+      $('save-prompt-btn').addEventListener('click', async () => {
+        state.settings.basePrompt = $('settings-prompt-input').value.trim() || DEFAULT_BASE_PROMPT;
+        await saveState();
+        showToast('Правила сохранены.');
+      });
+      $('reset-prompt-btn').addEventListener('click', async () => {
+        state.settings.basePrompt = DEFAULT_BASE_PROMPT;
+        $('settings-prompt-input').value = DEFAULT_BASE_PROMPT;
+        await saveState();
+        showToast('Возвращены базовые правила.');
+      });
+      $('add-custom-tag-btn').addEventListener('click', async () => {
+        const name = $('new-tag-name').value.trim(), instr = $('new-tag-instr').value.trim();
+        if (!name || !instr) { showToast('Укажи название тега и инструкцию.', 'error'); return; }
+        state.settings.customTags.push({ id: generateId('tag'), name, instruction: instr });
+        $('new-tag-name').value = ''; $('new-tag-instr').value = '';
+        await saveState();
+        renderCustomTagsSettings();
+        renderModePills();
+      });
+      $('custom-tags-list').addEventListener('click', async (e) => {
+        const id = e.target.closest('[data-del-ctag]')?.dataset.delCtag;
+        if (!id) return;
+        state.settings.customTags = state.settings.customTags.filter(t => t.id !== id);
+        await saveState();
+        renderCustomTagsSettings();
+        renderModePills();
+      });
+
+      // Настройки: бэкап и восстановление
+      $('share-backup-btn').addEventListener('click', () => runQuickBackup(true, false));
+      $('export-backup-btn').addEventListener('click', () => runQuickBackup(false, false));
+      $('export-full-backup-btn').addEventListener('click', () => runQuickBackup(false, true));
+      $('export-md-btn').addEventListener('click', () => { downloadFile(buildMarkdownExport(), `diary_${toDateKey()}.md`, 'text/markdown;charset=utf-8'); showToast('Markdown скачан.'); });
+
+      const restoreMediaItems = async (items) => {
+        if (!Array.isArray(items) || !items.length || !StorageAdapter.db) return;
+        for (const mi of items) {
+          if (mi.id && mi.dataB64) await MediaManager.saveMediaBytes(mi.id, CryptoVault.base64ToBytes(mi.dataB64), mi.mime || 'image/jpeg');
+        }
+      };
+      $('import-json-input').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0]; e.target.value = '';
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          if (parsed.encrypted && parsed.salt && parsed.iv && parsed.data) {
+            state.pendingEncryptedBackup = parsed;
+            $('backup-pass-input').value = '';
+            $('backup-pass-error').classList.add('hidden');
+            $('backup-pass-modal').classList.remove('hidden');
+            return;
+          }
+          const obj = parsed.payload || parsed;
+          applyLoadedPayload(obj);
+          await restoreMediaItems(obj.mediaItems);
+          await saveState();
+          applyAppearance(true);
+          renderAll();
+          updateAiProviderUI();
+          $('settings-modal').classList.add('hidden');
+          showToast('Резервная копия восстановлена.');
+        } catch { showToast('Файл копии повреждён.', 'error'); }
+      });
+      $('cancel-backup-pass-btn').addEventListener('click', () => { $('backup-pass-modal').classList.add('hidden'); state.pendingEncryptedBackup = null; });
+      $('submit-backup-pass-btn').addEventListener('click', async () => {
+        const pass = $('backup-pass-input').value, b = state.pendingEncryptedBackup;
+        if (!pass || !b) return;
+        try {
+          const key = await CryptoVault.deriveKey(pass, CryptoVault.base64ToBytes(b.salt));
+          const dec = await CryptoVault.decryptObject(b, key);
+          applyLoadedPayload(dec);
+          await restoreMediaItems(dec.mediaItems);
+          await saveState();
+          applyAppearance(true);
+          $('backup-pass-modal').classList.add('hidden');
+          $('settings-modal').classList.add('hidden');
+          state.pendingEncryptedBackup = null;
+          renderAll();
+          showToast('Зашифрованная копия восстановлена.');
+        } catch { $('backup-pass-error').classList.remove('hidden'); }
+      });
+
+      $('clear-all-btn').addEventListener('click', () => {
+        openConfirmModal('Очистить весь дневник?', 'Все записи, фото, видео, архив и настройки на устройстве будут удалены.', async () => {
+          state.entries = [];
+          state.archive = { items: [], hypotheses: [], helped: [], snapshots: [], coreSummary: '', updatedAt: null };
+          state.settings.appearance = { ...DEFAULT_APPEARANCE };
+          state.security = { encrypted: false, saltB64: null, cryptoKey: null, lastActivityAt: Date.now() };
+          MediaManager.revokeAllUrls();
+          await StorageAdapter.clearMedia();
+          for (const k of [STORAGE_VAULT_KEY, STORAGE_PLAIN_KEY, STORAGE_META_KEY, STORAGE_DRAFT_KEY]) await StorageAdapter.remove(k);
+          try { localStorage.removeItem(STORAGE_APPEARANCE_KEY); } catch {}
+          $('settings-modal').classList.add('hidden');
+          applyAppearance(true);
+          updateSecurityUI();
+          updateBackupReminderUI();
+          renderAll();
+          showToast('Дневник очищен.');
+        });
+      });
+
+      // Подтверждение
+      $('confirm-cancel-btn').addEventListener('click', () => { $('confirm-modal').classList.add('hidden'); state.confirmCallback = null; });
+      $('confirm-ok-btn').addEventListener('click', async () => {
+        $('confirm-modal').classList.add('hidden');
+        const cb = state.confirmCallback;
+        state.confirmCallback = null;
+        if (cb) await cb();
+      });
+    }
+
+    async function boot() {
+      try {
+        try {
+          const cachedAp = localStorage.getItem(STORAGE_APPEARANCE_KEY);
+          if (cachedAp) state.settings.appearance = { ...DEFAULT_APPEARANCE, ...JSON.parse(cachedAp) };
+          else {
+            const savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            state.settings.appearance.themePreset = savedTheme === 'dark' ? 'dark' : 'light';
+          }
+        } catch {}
+        applyAppearance(false);
+        bindEvents();
+
+        await StorageAdapter.init();
+        try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+
+        const meta = (await StorageAdapter.get(STORAGE_META_KEY)) || { encrypted: false };
+        if (meta.encrypted && (await StorageAdapter.get(STORAGE_VAULT_KEY))) {
+          state.security.encrypted = true;
+          state.security.saltB64 = meta.salt;
+          showLockScreen();
+        } else {
+          const plain = await StorageAdapter.get(STORAGE_PLAIN_KEY);
+          if (plain) applyLoadedPayload(plain);
+          await unlockAppInterface();
+        }
+      } catch (err) {
+        showToast(`Ошибка запуска: ${err.message}`, 'error');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
