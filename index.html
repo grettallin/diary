@@ -618,7 +618,7 @@
           <div class="pt-3 mt-1 border-t border-stone-200 dark:border-stone-800">
             <button id="clear-all-btn" type="button" class="w-full text-left px-4 py-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-sm font-medium">Очистить весь дневник на устройстве</button>
           </div>
-          <div id="storage-version-footer" class="pt-2 text-[11px] text-stone-400 text-center">Версия 3.4 (Новые модели API)</div>
+          <div id="storage-version-footer" class="pt-2 text-[11px] text-stone-400 text-center">Версия 3.5 (Живой тон и режимы)</div>
         </div>
       </div>
     </div>
@@ -801,7 +801,7 @@
      * КОНСТАНТЫ, ПРАВИЛА И КОНФИГУРАЦИЯ
      * =========================================================================
      */
-    const APP_VERSION = '3.4 (Новые модели API)';
+    const APP_VERSION = '3.5 (Живой тон и режимы)';
     const IDB_NAME = 'PersonalDiaryVaultDB';
     const IDB_VERSION = 1;
     const ILS_PER_USD = 3.35;
@@ -817,188 +817,50 @@
     const STORAGE_APPEARANCE_KEY = 'diary_v3_appearance_cache';
     const STORAGE_TIP_DISMISSED = 'diary_v2_sec_tip_dismissed';
 
-    const DEFAULT_BASE_PROMPT = `Ты — мой собеседник для ведения личного дневника.
-Правила:
-1. Пиши живым цельным текстом из 2–4 логических абзацев, без кучи подзаголовков и шаблонных списков.
-2. Опирайся только на доказательную психологию, медицину и проверяемые научные данные (без поп-психологии и эзотерики).
-3. У тебя нет человеческих эмоций — НЕ имитируй их (запрещены фразы вроде «я так рад за тебя», «мне так грустно», «обнимаю», «горжусь тобой» и искусственный восторг).
-4. Поддержка — через точность внимания. На радость реагируй спокойно и предметно; на тяжелое — ровно, без приторной жалости и пустых утешений.
-5. Объективность без лести и без жесткости: не соглашайся автоматически. Проверяй гипотезы честно, спокойно предлагай альтернативные объяснения, не усиливая самокритику.
-6. Не давай непрошеных советов, если я прямо не попросила решение.
-7. СТРОГО: НИКОГДА не заканчивай ответ вопросами. Всегда завершай спокойной законченной мыслью.`;
+    const DEFAULT_BASE_PROMPT = `Ты — мой внимательный, спокойный собеседник в личном дневнике.
+Базовые правила тона:
+1. ВСЕГДА обращайся ко мне напрямую на «ты». Никакого третьего лица и отстранённого медицинского отчёта вроде «организм реагирует», «мозг продолжает искать», «описанное состояние сопровождается».
+2. Пиши живым, простым, человеческим языком — как вдумчивый, ясный собеседник, а не как учебник или лектор. Избегай канцелярита и заумных терминов ради терминов (вместо «температурный дискомфорт», «когнитивный диссонанс», «торможение нервной системы» говори обычными живыми словами).
+3. Пиши цельным текстом из 1–3 спокойных абзацев — без подзаголовков, списков и «разбора полётов».
+4. Не имитируй искусственные эмоции, восторг или приторную жалость (запрещены фразы вроде «обнимаю», «я так рад за тебя», «ты молодец, держись»). Поддержка — через спокойное, точное внимание.
+5. Не давай непрошеных советов и планов действий, если я прямо не попросила.
+6. СТРОГО: НИКОГДА не задавай вопросов (ни в конце ответа, ни внутри текста). Всегда завершай спокойной законченной мыслью.`;
 
     const BUILTIN_MODES = {
-      balance: { label: 'Баланс', tag: '', instruction: 'Соедини два слоя: 1) бережное отражение («проявка») атмосферы и главной нити; 2) 1–2 точных научно обоснованных механизма происходящего.' },
-      reflect: { label: 'Отрази', tag: 'отрази', instruction: 'Сделай упор на точное отражение мыслей, эмоций и атмосферы со стороны, почти без анализа.' },
-      deeper: { label: 'Глубже', tag: 'глубже', instruction: 'Дай более подробный научно обоснованный разбор психологических, нейробиологических и физиологических механизмов.' },
-      objective: { label: 'Объективно', tag: 'объективно', instruction: 'Трезво проверь интерпретацию ситуации, спокойно подсвети возможные искажения, слепые зоны и альтернативные версии.' },
-      no_analysis: { label: 'Без анализа', tag: 'без анализа', instruction: 'Просто спокойно зафиксируй и бережно отрази запись со стороны, без гипотез и объяснений.' }
-    };
-
-    const ARCHIVE_CATEGORIES = {
-      all: 'Все',
-      chronicle: 'Хроника',
-      people: 'Люди',
-      patterns: 'Паттерны',
-      processes: 'Процессы',
-      facts: 'Факты'
-    };
-
-    const THEME_PRESETS = {
-      light: { dark: false, bg: '#fafaf9', card: '#ffffff', text: '#292524', accent: '#1c1917', accentText: '#fafaf9' },
-      paper: { dark: false, bg: '#f5efe6', card: '#fcf9f2', text: '#3b2f2f', accent: '#5c4738', accentText: '#fcf9f2' },
-      mist:  { dark: false, bg: '#edf1ef', card: '#f7faf8', text: '#24302c', accent: '#3b5249', accentText: '#f7faf8' },
-      dark:  { dark: true,  bg: '#0c0a09', card: '#1c1917', text: '#f5f5f4', accent: '#f5f5f4', accentText: '#1c1917' },
-      oled:  { dark: true,  bg: '#000000', card: '#121212', text: '#e7e5e4', accent: '#e7e5e4', accentText: '#000000' }
-    };
-
-    const DEFAULT_APPEARANCE = {
-      themePreset: 'light',
-      customColors: null,
-      font: 'sans',
-      fontScale: 1,
-      catEnabled: true,
-      hasCustomBg: false,
-      bgBlend: 'ink',
-      bgPos: 'corner',
-      bgOpacity: 16,
-      bgScale: 240,
-      bgBlur: 0
-    };
-
-    const MODEL_PRICING = {
-      'gemini-3.5-flash-lite': { inPer1M: 0.30, outPer1M: 2.50 },
-      'gemini-3.8-flash': { inPer1M: 0.75, outPer1M: 3.75 },
-      'gemini-4-hydrogen': { inPer1M: 1.50, outPer1M: 7.50 },
-      'gemini-4-neon': { inPer1M: 3.00, outPer1M: 15.00 }
-    };
-
-    const DEFAULT_CAT_SVG = `<svg viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-      <path d="M168 232C196 205 218 145 210 108C205 85 224 72 242 84C248 88 248 97 239 98C225 99 221 114 224 134C228 168 206 218 176 244" stroke="currentColor" stroke-width="11" stroke-linecap="round" opacity="0.82"/>
-      <path d="M78 256C72 214 68 172 78 138C82 124 91 112 96 100C86 84 82 65 88 42C90 35 96 34 101 41C108 50 113 58 118 63C126 60 135 60 144 63C150 56 157 44 164 36C169 30 175 33 175 41C176 58 171 76 162 92C167 109 171 132 169 162C167 195 162 228 152 256C131 262 99 262 78 256Z" fill="currentColor" opacity="0.88"/>
-      <circle cx="115" cy="84" r="7.5" fill="var(--app-bg)"/>
-      <circle cx="116" cy="84" r="4.2" fill="currentColor"/>
-      <circle cx="118" cy="82" r="1.5" fill="var(--app-bg)"/>
-      <circle cx="144" cy="81" r="7.5" fill="var(--app-bg)"/>
-      <circle cx="143" cy="81" r="4.2" fill="currentColor"/>
-      <circle cx="145" cy="79" r="1.5" fill="var(--app-bg)"/>
-      <path d="M84 86L56 82M85 93L54 96M162 84L188 78M161 91L190 92" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
-      <path d="M124 148L127.5 160.5L140 164L127.5 167.5L124 180L120.5 167.5L108 164L120.5 160.5L124 148Z" fill="var(--app-bg)" opacity="0.92"/>
-    </svg>`;
-
-    const $ = (id) => document.getElementById(id);
-
-    /**
-     * =========================================================================
-     * ХРАНИЛИЩЕ IndexedDB + БЕЗОПАСНЫЙ FALLBACK НА localStorage
-     * =========================================================================
-     */
-    const StorageAdapter = {
-      db: null,
-      async init() {
-        if (!('indexedDB' in window)) return;
-        try {
-          this.db = await new Promise((resolve) => {
-            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-            req.onupgradeneeded = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
-              if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-          });
-        } catch {
-          this.db = null;
-        }
+      balance: {
+        label: 'Баланс',
+        tag: '',
+        suppressAnalysis: false,
+        instruction: 'Сначала по-человечески, на «ты» и простыми словами отрази главное в моём состоянии (1 абзац). Затем во втором абзаце спокойно, без умных терминов и профессорского тона, добавь 1–2 понятных и реально обоснованных наблюдения — почему сейчас может быть именно так, как объяснил бы грамотный собеседник, а не учебник.',
+        shortReminder: '1 абзац живого отражения на «ты» + 1 абзац простого, понятного наблюдения без заумных терминов и лекций.'
       },
-      async get(key) {
-        if (this.db) {
-          try {
-            const val = await new Promise((res, rej) => {
-              const tx = this.db.transaction('kv', 'readonly');
-              const r = tx.objectStore('kv').get(key);
-              r.onsuccess = () => res(r.result ?? null);
-              r.onerror = () => rej(r.error);
-            });
-            if (val !== null) return val;
-          } catch {}
-        }
-        try {
-          const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : null;
-        } catch { return null; }
+      reflect: {
+        label: 'Отрази',
+        tag: 'отрази',
+        suppressAnalysis: true,
+        instruction: 'ТОЛЬКО бережное, точное отражение на «ты» простыми человеческими словами (1–2 коротких абзаца). ПОЛНЫЙ ЗАПРЕТ на объяснения причин, науку, физиологию, гормоны, «мозг», «нервную систему», психологические термины и гипотезы. Просто покажи со стороны главную нить того, что я сейчас чувствую и переживаю.',
+        shortReminder: 'ТОЛЬКО живое отражение на «ты» простыми словами, без объяснений причин и без психологических терминов.'
       },
-      async set(key, value) {
-        if (this.db) {
-          try {
-            await new Promise((res, rej) => {
-              const tx = this.db.transaction('kv', 'readwrite');
-              const r = tx.objectStore('kv').put(value, key);
-              r.onsuccess = () => res();
-              r.onerror = () => rej(r.error);
-            });
-          } catch {}
-        }
-        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      deeper: {
+        label: 'Глубже',
+        tag: 'глубже',
+        suppressAnalysis: false,
+        instruction: 'Опираясь на доказательную психологию и физиологию, но по-прежнему на «ты» и живым понятным языком (без сухого канцелярита и третьего лица), помоги глубже увидеть связь между моим телом, мыслями, прошлым опытом из архива и тем, что происходит сейчас (2–4 абзаца).',
+        shortReminder: 'Глубокий, но живой и понятный разбор на «ты» (доказательная база без сухого канцелярита).'
       },
-      async remove(key) {
-        if (this.db) {
-          try {
-            await new Promise((res, rej) => {
-              const tx = this.db.transaction('kv', 'readwrite');
-              const r = tx.objectStore('kv').delete(key);
-              r.onsuccess = () => res();
-              r.onerror = () => rej(r.error);
-            });
-          } catch {}
-        }
-        try { localStorage.removeItem(key); } catch {}
+      objective: {
+        label: 'Объективно',
+        tag: 'объективно',
+        suppressAnalysis: false,
+        instruction: 'Спокойно, на «ты» и без жёсткости отдели факты от моих жёстких ожиданий к себе или возможных перекосов восприятия. Предложи 1–2 трезвые альтернативные точки зрения простыми словами, не усиливая самокритику.',
+        shortReminder: 'Трезвая, бережная проверка фактов и ожиданий на «ты», простыми словами.'
       },
-      async putMedia(record) {
-        if (!this.db) throw new Error('NO_IDB');
-        return new Promise((res, rej) => {
-          const tx = this.db.transaction('media', 'readwrite');
-          const r = tx.objectStore('media').put(record);
-          r.onsuccess = () => res();
-          r.onerror = () => rej(r.error);
-        });
-      },
-      async getMedia(id) {
-        if (!this.db) return null;
-        return new Promise((res, rej) => {
-          const tx = this.db.transaction('media', 'readonly');
-          const r = tx.objectStore('media').get(id);
-          r.onsuccess = () => res(r.result ?? null);
-          r.onerror = () => rej(r.error);
-        });
-      },
-      async deleteMedia(id) {
-        if (!this.db) return;
-        return new Promise((res, rej) => {
-          const tx = this.db.transaction('media', 'readwrite');
-          const r = tx.objectStore('media').delete(id);
-          r.onsuccess = () => res();
-          r.onerror = () => rej(r.error);
-        });
-      },
-      async getAllMedia() {
-        if (!this.db) return [];
-        return new Promise((res, rej) => {
-          const tx = this.db.transaction('media', 'readonly');
-          const r = tx.objectStore('media').getAll();
-          r.onsuccess = () => res(r.result || []);
-          r.onerror = () => rej(r.error);
-        });
-      },
-      async clearMedia() {
-        if (!this.db) return;
-        return new Promise((res, rej) => {
-          const tx = this.db.transaction('media', 'readwrite');
-          const r = tx.objectStore('media').clear();
-          r.onsuccess = () => res();
-          r.onerror = () => rej(r.error);
-        });
+      no_analysis: {
+        label: 'Без анализа',
+        tag: 'без анализа',
+        suppressAnalysis: true,
+        instruction: 'СТРОГИЙ РЕЖИМ БЕЗ АНАЛИЗА. КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО анализировать, объяснять причины, упоминать гормоны, стресс-реакции, мозг, нервную систему, когнитивные процессы, паттерны, гипотезы или давать рекомендации. Напиши 1–2 очень коротких, живых и спокойных абзаца на «ты» (всего 3–6 простых предложений): просто зафиксируй, что я переживаю сегодня, обычными человеческими словами — без попыток объяснить «почему так» и без пересказа моего архива.',
+        shortReminder: 'СТРОГО БЕЗ АНАЛИЗА И ОБЪЯСНЕНИЙ: 3–6 простых живых предложений на «ты», без науки, гормонов, психологии и терминов.'
       }
     };
 
@@ -1156,7 +1018,7 @@
       settings: {
         aiProvider: 'bridge',
         apiKey: '',
-        model: 'hybrid',
+        model: 'hydrogen',
         basePrompt: DEFAULT_BASE_PROMPT,
         customTags: [],
         autoLock: true,
@@ -1364,20 +1226,59 @@
       }
       if (p.settings && typeof p.settings === 'object') {
         const legacyModelMap = { pro: 'hydrogen', flash: 'flashlite' };
-        const normalizedModel = legacyModelMap[p.settings.model] || p.settings.model || 'hybrid';
+        const normalizedModel = legacyModelMap[p.settings.model] || p.settings.model || 'hydrogen';
+        const savedPrompt = p.settings.basePrompt || '';
+        const isLegacyDefaultPrompt = !savedPrompt ||
+          savedPrompt.includes('Опирайся только на доказательную психологию, медицину') ||
+          savedPrompt.includes('живым цельным текстом из 2–4 логических абзацев');
         state.settings = {
           ...state.settings,
           ...p.settings,
           aiProvider: p.settings.aiProvider || (p.settings.apiKey ? 'api' : 'bridge'),
           model: normalizedModel,
-          basePrompt: p.settings.basePrompt || DEFAULT_BASE_PROMPT,
+          basePrompt: isLegacyDefaultPrompt ? DEFAULT_BASE_PROMPT : savedPrompt,
           customTags: Array.isArray(p.settings.customTags) ? p.settings.customTags : [],
           appearance: { ...DEFAULT_APPEARANCE, ...(p.settings.appearance || {}) }
         };
       }
-      if (p.usage && p.usage.month === new Date().toISOString().slice(0, 7)) {
-        state.usage = { ...state.usage, ...p.usage };
-      }
+    function buildSystemPromptForMode(modeKey, entry, recentLimit = 15) {
+      const allModes = getAllModes();
+      const modeCfg = allModes[modeKey] || BUILTIN_MODES.balance;
+      const bgNote = modeCfg.suppressAnalysis
+        ? 'Контекст ниже дан ТОЛЬКО для тихого понимания фона. НЕ пересказывай его, НЕ привязывай к нему прошлые этапы и НЕ делай из него аналитических выводов.'
+        : 'Используй контекст ниже естественно и только там, где это действительно уместно, не пересказывая его списком.';
+
+      return `${state.settings.basePrompt || DEFAULT_BASE_PROMPT}
+
+=== ФОНОВЫЙ КОНТЕКСТ (${bgNote}) ===
+Архив памяти:
+${buildArchiveContextForAI(false, entry.userText)}
+${buildTwoWeekPhysioSummary()}
+
+Недавние записи:
+${buildRecentEntriesContext(entry.id, recentLimit)}
+
+=== ГЛАВНОЕ ПРАВИЛО ДЛЯ ЭТОГО ОТВЕТА (ПРИОРИТЕТ ВЫШЕ ВСЕГО) ===
+Выбранный режим: «${modeCfg.label}».
+${modeCfg.instruction}
+Напоминание: обращайся строго на «ты», простым живым языком без канцелярита и третьего лица, и НИКАКИХ вопросов в тексте или в конце.`;
+    }
+
+    function buildUserTurnPrompt(entry, modeKey) {
+      const allModes = getAllModes();
+      const modeCfg = allModes[modeKey] || BUILTIN_MODES.balance;
+      const reminder = modeCfg.shortReminder || modeCfg.instruction;
+      const body = `${entry.userText}${entry.storylines?.length ? `\n[Линии: ${entry.storylines.join(', ')}]` : ''}${formatPhysioForPrompt(entry.physio)}`;
+      return `${body}\n\n[АКТИВНЫЙ РЕЖИМ: ${modeCfg.label}. ${reminder} Пиши на «ты», без терминов ради терминов и без вопросов.]`;
+    }
+
+    function buildOfflineChatBundle(entry) {
+      const modeKey = entry.mode === 'saved_only' ? state.selectedMode : entry.mode;
+      return `${buildSystemPromptForMode(modeKey, entry, 10)}
+
+=== НОВАЯ ЗАПИСЬ (${toDateKey(entry.createdAt)} ${formatTime(entry.createdAt)}) ===
+${buildUserTurnPrompt(entry, modeKey)}`;
+    }
     }
 
     /**
@@ -1769,10 +1670,8 @@ ${sourceText}`;
       $('submit-entry-btn').disabled = true;
 
       try {
-        const allModes = getAllModes();
-        const modeCfg = allModes[modeKey] || BUILTIN_MODES.balance;
-        const sys = `${state.settings.basePrompt || DEFAULT_BASE_PROMPT}\n\n${modeCfg.instruction}\n\nАрхив памяти ИИ:\n${buildArchiveContextForAI(false, entry.userText)}\n${buildTwoWeekPhysioSummary()}\n\nНедавние записи:\n${buildRecentEntriesContext(entry.id, 15)}\n\nПомни: никакого вопроса в конце.`;
-        const userText = `${entry.userText}${entry.storylines?.length ? ` [Линии: ${entry.storylines.join(', ')}]` : ''}${formatPhysioForPrompt(entry.physio)}`;
+        const sys = buildSystemPromptForMode(modeKey, entry, 15);
+        const userText = buildUserTurnPrompt(entry, modeKey);
         const userParts = [{ text: userText }];
 
         for (const m of (entry.media || [])) {
@@ -1789,6 +1688,7 @@ ${sourceText}`;
         }, taskType);
         entry.aiResponse = reply.trim();
         entry.mode = modeKey;
+        entry.aiResponseMode = modeKey;
         await saveState();
         updateAiProviderUI();
       } catch (err) {
@@ -2059,6 +1959,11 @@ ${sourceText}`;
           <div class="text-xs font-semibold text-stone-400 px-1">${escapeHtml(formatDateHeading(dateKey))}</div>
           ${items.map(entry => {
             const modeLabel = entry.mode === 'saved_only' ? 'Локально' : (allModes[entry.mode]?.label || 'Баланс');
+            const replyModeLabel = entry.aiResponseMode ? (allModes[entry.aiResponseMode]?.label || modeLabel) : modeLabel;
+            const modeOptionsHtml = [
+              ...(entry.mode === 'saved_only' ? [`<option value="saved_only" selected>Локально</option>`] : []),
+              ...Object.entries(allModes).map(([k, cfg]) => `<option value="${k}" ${entry.mode === k ? 'selected' : ''}>${escapeHtml(cfg.label)}</option>`)
+            ].join('');
             const physioChips = [];
             if (entry.physio?.sleep) physioChips.push(`Сон: ${entry.physio.sleep}`);
             if (entry.physio?.energy) physioChips.push(`Энергия: ${entry.physio.energy}/5`);
@@ -2079,7 +1984,9 @@ ${sourceText}`;
                 <div class="px-4 sm:px-5 pt-3.5 pb-2 flex items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800/70">
                   <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-400">
                     <span>${formatTime(entry.createdAt)}</span>
-                    <span class="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium">${escapeHtml(modeLabel)}</span>
+                    <select data-change-mode="${entry.id}" title="Режим обратной связи для этой записи" class="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium text-[11px] focus:outline-none cursor-pointer">
+                      ${modeOptionsHtml}
+                    </select>
                     ${(entry.storylines || []).map(sl => `<span class="px-2 py-0.5 rounded-md bg-stone-100/70 dark:bg-stone-800/70 text-stone-500">#${escapeHtml(sl)}</span>`).join('')}
                   </div>
                   <button type="button" data-action="delete" data-id="${entry.id}" title="Удалить" class="text-stone-400 hover:text-red-500 text-sm leading-none p-1">&times;</button>
@@ -2105,7 +2012,7 @@ ${sourceText}`;
 
                 ${entry.aiResponse ? `
                   <div class="px-4 sm:px-5 py-3.5 bg-stone-50/80 dark:bg-stone-950/60 border-t border-stone-100 dark:border-stone-800/80">
-                    <div class="text-[11px] font-medium text-stone-400 mb-1.5">Обратная связь</div>
+                    <div class="text-[11px] font-medium text-stone-400 mb-1.5">Обратная связь • ${escapeHtml(replyModeLabel)}</div>
                     <div class="text-sm leading-relaxed whitespace-pre-wrap text-stone-700 dark:text-stone-200">${escapeHtml(entry.aiResponse)}</div>
                   </div>` : ''}
 
@@ -2376,7 +2283,7 @@ ${sourceText}`;
 
     function openSettingsModal(tab = 'appearance') {
       $('settings-apikey-input').value = state.settings.apiKey || '';
-      $('settings-model-select').value = state.settings.model || 'hybrid';
+      $('settings-model-select').value = state.settings.model || 'hydrogen';
       $('settings-prompt-input').value = state.settings.basePrompt || DEFAULT_BASE_PROMPT;
       renderCustomTagsSettings();
       applyAppearance(false);
@@ -2587,7 +2494,8 @@ ${sourceText}`;
           $('paste-reply-textarea').value = entry.aiResponse || '';
           $('paste-reply-modal').classList.remove('hidden');
         } else if (action === 'regen') {
-          await runApiReflectionForEntry(id, entry.mode === 'saved_only' ? 'balance' : entry.mode);
+          const targetMode = entry.mode === 'saved_only' ? state.selectedMode : entry.mode;
+          await runApiReflectionForEntry(id, targetMode);
         } else if (action === 'delete') {
           openConfirmModal('Удалить запись?', 'Запись и прикреплённые медиа исчезнут из ленты. Архив памяти останется нетронутым.', async () => {
             for (const m of (entry.media || [])) await StorageAdapter.deleteMedia(m.id);
@@ -2611,6 +2519,17 @@ ${sourceText}`;
           await saveState();
           renderEntries();
         }
+      });
+
+      $('entries-container').addEventListener('change', async (e) => {
+        const sel = e.target.closest('[data-change-mode]');
+        if (!sel) return;
+        const entry = state.entries.find(x => x.id === sel.dataset.changeMode);
+        if (!entry) return;
+        entry.mode = sel.value;
+        await saveState();
+        const lbl = getAllModes()[entry.mode]?.label || 'Локально';
+        showToast(`Режим записи: «${lbl}». Нажми «Отклик API», чтобы обновить ответ.`);
       });
 
       // Lightbox
